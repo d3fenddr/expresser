@@ -3,6 +3,7 @@ import { createContext, useContext, useState } from 'react'
 import { kickoff, percent } from './api'
 import { clubName, monogram } from './clubNames'
 import type { Fixture } from './shared'
+import darkCrests from './localCrests'
 
 const flags = import.meta.glob<string>(
   '/node_modules/flag-icons/flags/4x3/{ad,al,am,at,az,ba,be,bg,by,ch,cy,cz,de,dk,ee,es,fi,fo,fr,gb-eng,gb-nir,gb-sct,gb-wls,ge,gi,gr,hr,hu,ie,il,is,it,kz,lt,lu,lv,md,me,mk,mt,nl,no,pl,pt,ro,rs,ru,sa,se,si,sk,sm,tr,ua,xk}.svg',
@@ -47,16 +48,12 @@ export function score(f: Fixture) {
   return f.home_goals != null && f.away_goals != null ? f.home_goals + ' : ' + f.away_goals : null
 }
 export const CrestIds = createContext<{ crests: Record<string, string>; dark: boolean }>({ crests: {}, dark: false })
-const darkCrests = import.meta.env.VITE_LOCAL_CRESTS === 'true'
-  ? import.meta.glob<string>('./crests-dark/*.png', { eager: true, query: '?url', import: 'default' })
-  : {}
-
 export function Crest({ name = '', size = 20 }: { name?: string; size?: number }) {
   const { crests, dark } = useContext(CrestIds)
   const id = crests[name]?.replace(/^espn:/, '').replace(':', '/')
   const [failed, setFailed] = useState('')
   const normal = '/crests/' + id + '.png'
-  if (id && failed !== normal && /^(?:scores\/)?[0-9]{1,16}$/.test(id)) {
+  if (import.meta.env.VITE_LOCAL_CRESTS === 'true' && id && failed !== normal && /^(?:scores\/)?[0-9]{1,16}$/.test(id)) {
     const alt = dark && darkCrests['./crests-dark/' + id + '.png']
     const src = alt && failed !== alt ? alt : normal
     return <img className="crest" src={src} width={size} height={size} alt=""

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { dateInZone, shiftDay } from './api'
 
 type Competition = { id: number; name: string; country?: string; type?: string }
+const demo = import.meta.env.VITE_DEMO_MODE === 'true'
+const presetKey = demo ? 'expresser-demo-presets' : 'expresser-presets'
 export type TicketFilterState = {
   start_date: string
   end_date: string
@@ -84,8 +86,8 @@ export function defaultTicketFilters(from: string, to: string, timezone: string)
     max_legs: 20,
     max_per_competition: 20,
     max_per_day: 3,
-    reliable_data_only: true,
-    include_exploratory: false,
+    reliable_data_only: !demo,
+    include_exploratory: demo,
     variant: 'balanced',
   }
 }
@@ -171,7 +173,7 @@ export function TicketFilters({
   const [presetName, setPresetName] = useState('')
   const [saved, setSaved] = useState<Preset[]>(() => {
     try {
-      const value = JSON.parse(localStorage.getItem('expresser-presets') || '[]')
+      const value = JSON.parse(localStorage.getItem(presetKey) || '[]')
       return Array.isArray(value) ? value.filter((p) => typeof p?.name === 'string' && hasFilterLists(p.filters)) : []
     } catch {
       return []
@@ -190,7 +192,7 @@ export function TicketFilters({
     if (saved.some((p) => p.name === presetName.trim()) && !window.confirm('Update existing preset?')) return
     const next = [...saved.filter((p) => p.name !== presetName.trim()), { name: presetName.trim(), filters }]
     setSaved(next)
-    localStorage.setItem('expresser-presets', JSON.stringify(next))
+    localStorage.setItem(presetKey, JSON.stringify(next))
   }
   const apply = (preset: Preset) => {
     const custom = saved.includes(preset)
@@ -530,7 +532,7 @@ export function TicketFilters({
                 const next = saved.filter((p) => p.name !== presetName)
                 setSaved(next)
                 setPresetName('')
-                localStorage.setItem('expresser-presets', JSON.stringify(next))
+                localStorage.setItem(presetKey, JSON.stringify(next))
               }}
             >
               Delete

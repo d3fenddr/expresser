@@ -14,6 +14,7 @@ import { CrestIds } from './MatchCard'
 import { Analysis } from './Analysis'
 import { Tickets } from './Tickets'
 import { Models } from './Models'
+import { Performance } from './Performance'
 import { Settings, ThemeControl, type Theme } from './Settings'
 
 import {
@@ -114,7 +115,7 @@ export default function App() {
     })
     load('/competitions?eligible=true', (v) => setCompetitions(items(v)))
     load('/countries', (v) => setCountries(items(v)))
-    load('/providers', (v) => setProviders(items(v)))
+    if (import.meta.env.VITE_DEMO_MODE !== 'true') load('/providers', (v) => setProviders(items(v)))
     if (import.meta.env.VITE_LOCAL_CRESTS === 'true') api<Record<string, string>>('/team-crests')
       .then((v) => {
         if (active) setCrests(v)
@@ -122,7 +123,8 @@ export default function App() {
       .catch(() => {
         /* Keep initials when the crest catalog is unavailable. */
       })
-    load('/models', (v) => setHasCalibratedModel(items<RecordValue>(v).some((m) => m.promoted === true)))
+    if (import.meta.env.VITE_DEMO_MODE !== 'true')
+      load('/models', (v) => setHasCalibratedModel(items<RecordValue>(v).some((m) => m.promoted === true)))
     return () => {
       active = false
     }
@@ -190,6 +192,7 @@ export default function App() {
   const issues = steps.reduce((n, step) => n + Number(step.conflicts || 0) + Number(step.skipped || 0), 0)
   const refreshing = !!refresh?.run_id && !['completed', 'error', 'cancelled'].includes(String(refresh.status))
   useEffect(() => {
+    if (import.meta.env.VITE_DEMO_MODE === 'true') return
     localStorage.setItem('auto-schedule', automatic ? 'on' : 'off')
     if ((!isCentre && page !== 'tickets') || refreshing || busy || !providers.some((v) => v.name === 'ESPN')) return
     let active = true
@@ -318,6 +321,12 @@ export default function App() {
           </div>
         </header>
         <main id="content" tabIndex={-1} className={'container page-' + page}>
+          {import.meta.env.VITE_DEMO_MODE === 'true' && (
+            <aside className="demo-notice" aria-label="About the demo">
+              <strong>Demo Mode</strong>
+              <span>Explore fictional fixtures, sample forecasts and illustrative performance figures.</span>
+            </aside>
+          )}
           {(error || message) && (
             <div className={'notice feedback ' + (error ? 'error' : '')} role={error ? 'alert' : 'status'}>
               <span>{error || message}</span>
@@ -386,9 +395,12 @@ export default function App() {
             />
           )}
           {page === 'tickets' && (prefs || loadError) && <Tickets {...{ competitions, countries, showError }} timezone={timezone} onCompare={openFixture} />}
-          {page === 'models' && (
-            <Models {...{ timezone, hasCalibratedModel, showError, setMessage }} onModelChange={refreshData} />
-          )}
+          {page === 'models' && (import.meta.env.VITE_DEMO_MODE === 'true' ? (
+            <>
+              <h2>Model performance</h2>
+              <Performance />
+            </>
+          ) : <Models {...{ timezone, hasCalibratedModel, showError, setMessage }} onModelChange={refreshData} />)}
           {page === 'settings' && (
             <Settings
               {...{

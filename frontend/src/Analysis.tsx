@@ -22,7 +22,7 @@ type ForecastInfo = {
   away_transition?: Transition | null
   line?: { checked_at?: string; weight: number; provider: string; independent: { P1: number; X: number; P2: number } }
 }
-type Report = {
+export type Report = {
   score_matrix?: number[][]
   prediction_at?: string
   reconstructed?: boolean
@@ -401,7 +401,9 @@ export function Analysis({
                   {goals && (
                     <>
                       <Stat label="Model goal estimates" home={goals.home} away={goals.away} />
-                      <p className="hint">Estimated from the score distribution. Provider xG is unavailable.</p>
+                  <p className="hint">{import.meta.env.VITE_DEMO_MODE === 'true'
+                    ? 'Illustrative averages from the sample score distribution.'
+                    : 'Estimated from the score distribution. Provider xG is unavailable.'}</p>
                     </>
                   )}
                   {picks.length ? (

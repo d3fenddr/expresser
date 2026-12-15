@@ -9,7 +9,7 @@ import { TicketFilters, defaultTicketFilters, hasFilterLists, type TicketFilterS
 import './tickets.css'
 
 const priceFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
-const CURRENT = 'expresser-current-slip'
+const CURRENT = import.meta.env.VITE_DEMO_MODE === 'true' ? 'expresser-demo-current-slip' : 'expresser-current-slip'
 const RANGE = 'expresser-ticket-day'
 type Props = { timezone: string; onCompare: (id: number) => void }
 
@@ -19,7 +19,7 @@ function initialDays(today: string) {
     if (from && to && from <= to && to >= today)
       return { from: from < today ? today : from, to }
   } catch { /* Start with today's matches. */ }
-  return { from: today, to: today }
+  return { from: today, to: import.meta.env.VITE_DEMO_MODE === 'true' ? shiftDay(today, 6) : today }
 }
 
 function TicketBody({ ticket, timezone, onCompare }: Props & { ticket: Ticket }) {
@@ -202,7 +202,7 @@ export function Tickets({ timezone, onCompare, competitions, countries, showErro
             </>}
             <label className="quote-filter">
               <input type="checkbox" checked={priced} onChange={e => setPriced(e.target.checked)} />
-              Require current odds
+              {import.meta.env.VITE_DEMO_MODE === 'true' ? 'Require sample odds' : 'Require current odds'}
             </label>
             {priced ? <div className="slip-pair">
               <label>Minimum odds<input type="number" required min="1" max="1000" step="0.01" value={min} onChange={(e) => setMin(e.target.value)} /></label>

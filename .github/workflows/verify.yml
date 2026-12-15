@@ -54,6 +54,13 @@ jobs:
           npm test
           npm run build
           npx tsc --noEmit --noUnusedLocals --noUnusedParameters
+      - name: Build the static demo with a private crest sentinel
+        working-directory: frontend
+        run: |
+          mkdir -p src/crests-dark
+          node -e "require('node:fs').writeFileSync('src/crests-dark/verify-only.png', Buffer.alloc(8192))"
+          VITE_DEMO_MODE=true VITE_LOCAL_CRESTS=true npm run build -- --outDir ../.tmp/demo-dist --emptyOutDir
+          rm src/crests-dark/verify-only.png
       - name: Start a private test stack and check migrations
         run: python scripts/ci_environment.py
       - name: Verify deployment and seed the disposable database
@@ -64,6 +71,8 @@ jobs:
           docker compose restart web
           docker compose up --wait --wait-timeout 120
       - name: Test the backend and authenticated production browser
+        env:
+          EXPRESSER_TEST_DEMO_DIST: .tmp/demo-dist
         run: python -m pytest backend/tests/ -v --tb=short
       - name: Stop the disposable stack
         if: always() && env.EXPRESSER_DB_NAME == 'expresser_ci'

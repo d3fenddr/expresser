@@ -1,5 +1,7 @@
 # Single-owner deployment
 
+For the public static demo, see [Cloudflare Pages deployment](cloudflare-pages.md).
+
 **Status on 15 December 2026** · The production image, database migrations, owner login and restart path were tested locally. No hosting account with an authorized project and persistent storage was available. No hosted instance, public application URL or paid resources were created.
 
 ## Hosting decision

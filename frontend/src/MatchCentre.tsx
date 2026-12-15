@@ -445,8 +445,8 @@ export function MatchCentre({
   const cups = ['uefa.cl', 'uefa.el', 'uefa.ecl'].flatMap((code) => {
     const cup = competitions.find((c) => c.code === code)
     if (!cup?.cup_window) return []
-    const first = dateInZone(timezone, new Date(cup.cup_window.first))
-    const last = dateInZone(timezone, new Date(cup.cup_window.last))
+    const first = leagueDate(cup.cup_window.first)
+    const last = leagueDate(cup.cup_window.last)
     return [{ cup, first, last, upcoming: cup.cup_window.upcoming }]
   })
   const lastUpdated = rows.map((r) => r.last_refreshed || '').sort()[0]
@@ -646,7 +646,7 @@ export function MatchCentre({
           </span>
         </div>
         <div className="actions">
-          <button
+          {import.meta.env.VITE_DEMO_MODE !== 'true' && <button
             className="refresh"
             title="Update from providers"
             disabled={busy}
@@ -654,7 +654,7 @@ export function MatchCentre({
           >
             <RefreshCw />
             <span>{busy ? 'Updating…' : 'Refresh data'}</span>
-          </button>
+          </button>}
           <button
             className="primary"
             onClick={() => {
@@ -675,7 +675,8 @@ export function MatchCentre({
               <strong>
                 {rows.some((x) => x.data_status === 'stale') ? 'Some data is stale' : 'Schedule data'}
               </strong>
-              <p>{lastUpdated ? 'Oldest update ' + utc(lastUpdated, timezone) : 'Freshness unknown'}</p>
+              <p>{import.meta.env.VITE_DEMO_MODE === 'true' ? 'Fictional fixtures and results'
+                : lastUpdated ? 'Oldest update ' + utc(lastUpdated, timezone) : 'Freshness unknown'}</p>
               <button className="link" onClick={() => navigate('settings')}>
                 Data sources
               </button>

@@ -3,9 +3,9 @@ import { ArrowUpRight, CalendarDays, Database, Target, ChartSpline } from 'lucid
 import { api, percent, utc } from './api'
 
 type Segment = { name: string; n: number; log_loss: number; brier: number; accuracy: number }
-type Model = Segment & { ece: number; rps: number; seconds: number; ci: [number, number] }
+type Model = Segment & { ece: number; rps: number; seconds?: number; ci?: [number, number] }
 type Bin = { n: number; p: number; observed: number; ci?: [number, number] | null }
-type Benchmark = {
+export type Benchmark = {
   start: string
   end: string
   selected: string
@@ -26,11 +26,12 @@ type Overview = {
   model_version: string
 }
 
-function useReport<T>(path: string, version = 0) {
+function useReport<T>(path: string | null, version = 0) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
+    if (!path) return
     const controller = new AbortController()
     setError('')
     api<T>(path, { signal: controller.signal })
@@ -60,12 +61,13 @@ export function Dashboard({ timezone, version }: { timezone: string; version: nu
       <div>
         <span><Database /> Results</span>
         <strong>{number(data?.finished)}</strong>
-        <small>{number(data?.competitions)} connected competitions</small>
+        <small>{number(data?.competitions)} {import.meta.env.VITE_DEMO_MODE === 'true' ? 'sample competitions' : 'connected competitions'}</small>
       </div>
       <div>
         <span><CalendarDays /> Scheduled</span>
         <strong>{number(data?.scheduled)}</strong>
-        <small>{data?.as_of ? 'Updated ' + utc(data.as_of, timezone) : 'Last update unavailable'}</small>
+        <small>{data?.as_of ? (import.meta.env.VITE_DEMO_MODE === 'true' ? 'As of ' : 'Updated ') +
+          utc(data.as_of, timezone) : 'Last update unavailable'}</small>
       </div>
       <div title="Share of scheduled matches with exact kickoff and sufficient history in the next seven days">
         <span><Target /> Forecast coverage</span>
@@ -74,7 +76,7 @@ export function Dashboard({ timezone, version }: { timezone: string; version: nu
         {coverage != null && <meter aria-label="7-day prediction coverage" value={coverage} max={1} />}
       </div>
       <a href="#models">
-        <span><ChartSpline /> Historical log loss <ArrowUpRight /></span>
+        <span><ChartSpline /> {import.meta.env.VITE_DEMO_MODE === 'true' ? 'Example log loss' : 'Historical log loss'} <ArrowUpRight /></span>
         <strong>{number(current?.log_loss, 4)}</strong>
         <small title={benchmark && current ? chartName(benchmark) : undefined}>
           {current ? current.name + ' · ' + number(current.n) + ' matches' : data?.model_version || 'No benchmark'}
@@ -110,7 +112,9 @@ function Reliability({ bins }: { bins: Bin[] }) {
           <title>{percent(b.p)} predicted · {percent(b.observed)} observed · {number(b.n)} outcomes</title>
         </circle>)}
       </svg>
-      <p className="hint">The diagonal marks perfect calibration. Bars show 95% intervals from resampled weeks. Each match contributes three outcomes.</p>
+      <p className="hint">{import.meta.env.VITE_DEMO_MODE === 'true'
+        ? 'The diagonal marks perfect calibration. The points illustrate how to read the chart.'
+        : 'The diagonal marks perfect calibration. Bars show 95% intervals from resampled weeks. Each match contributes three outcomes.'}</p>
       <details>
         <summary>Probability distribution and bin counts</summary>
         <table>
@@ -156,7 +160,9 @@ function Segments({ report }: { report: Benchmark }) {
 
 export function Performance() {
   const { data, error, retry } = useReport<Benchmark>('/benchmark')
-  const { data: live } = useReport<{captured: number; settled: number; paired: number}>('/observations')
+  const { data: live } = useReport<{captured: number; settled: number; paired: number}>(
+    import.meta.env.VITE_DEMO_MODE === 'true' ? null : '/observations',
+  )
   if (error) return <p role="alert">{error} <button onClick={retry}>Retry</button></p>
   if (!data) return <p role="status">Loading benchmark…</p>
   if (!data.n || !data.models?.length) return <p>Historical benchmark unavailable.</p>
@@ -165,7 +171,7 @@ export function Performance() {
       <div className="study-note">
         <strong>{data.selected}</strong>
         <span>{chartName(data)}</span>
-        <span>Retrospective reconstruction · Results only</span>
+        <span>{import.meta.env.VITE_DEMO_MODE === 'true' ? 'Synthetic example · Illustrative metrics' : 'Retrospective reconstruction · Results only'}</span>
       </div>
       {live && <p className="hint">Pre-kickoff records in this database · {number(live.captured)} captured · {number(live.settled)} settled · {number(live.paired)} with matched prices. These records are separate from the historical benchmark.</p>}
       <div className="chart-grid">
@@ -174,7 +180,9 @@ export function Performance() {
       </div>
       <section className="card">
         <h3>Model comparison</h3>
-        <p className="hint">Lower losses and calibration errors are better. Intervals use weekly blocks to account for related results.</p>
+        <p className="hint">{import.meta.env.VITE_DEMO_MODE === 'true'
+          ? 'These example values illustrate the comparison table.'
+          : 'Lower losses and calibration errors are better. Intervals use weekly blocks to account for related results.'}</p>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Model comparison">
           <table>
             <thead><tr><th>Model</th><th>Matches</th><th>Log loss</th><th>95% interval</th><th>Brier</th>
@@ -190,7 +198,8 @@ export function Performance() {
               </tr>)}</tbody>
           </table>
         </div>
-        <p className="hint">RPS measures error across ordered outcomes. ECE measures average calibration error. Historical publication times are incomplete, so this replay cannot establish prospective performance.</p>
+        <p className="hint">RPS measures error across ordered outcomes. ECE measures average calibration error.
+          {import.meta.env.VITE_DEMO_MODE !== 'true' && ' Historical publication times are incomplete, so this replay cannot establish prospective performance.'}</p>
       </section>
     </div>
   )

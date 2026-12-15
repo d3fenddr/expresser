@@ -1,6 +1,10 @@
 export type RecordValue = Record<string, unknown>
 
 export async function api<T = unknown>(path: string, init?: RequestInit): Promise<T> {
+  if (typeof __EXPRESSER_DEMO__ !== 'undefined' && __EXPRESSER_DEMO__) {
+    const { demoRequest } = await import('./demo/provider')
+    return demoRequest(path, init) as T
+  }
   const response = await fetch(`/api${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
@@ -118,11 +122,19 @@ export function percent(value: number | undefined | null): string {
   return typeof value === 'number' && Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Unavailable'
 }
 
-export async function downloadTicket(id: number, format: 'csv' | 'json') {
+async function ticketFile(id: number, format: 'csv' | 'json') {
+  if (typeof __EXPRESSER_DEMO__ !== 'undefined' && __EXPRESSER_DEMO__) {
+    const { demoTicketFile } = await import('./demo/tickets')
+    return demoTicketFile(id, format)
+  }
   const response = await fetch(`/api/tickets/${id}/export?format=${format}`)
   if (response.status === 401) window.location.assign('/auth/login')
   if (!response.ok) throw new Error(`Export failed (${response.status})`)
-  const url = URL.createObjectURL(await response.blob())
+  return response.blob()
+}
+
+export async function downloadTicket(id: number, format: 'csv' | 'json') {
+  const url = URL.createObjectURL(await ticketFile(id, format))
   const link = document.createElement('a')
   link.href = url
   link.download = `accumulator-${id}.${format}`

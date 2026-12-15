@@ -103,11 +103,13 @@ export function Settings({
   const values = draft || prefs
   const [protectedSession, setProtectedSession] = useState(false)
   useEffect(() => {
+    if (import.meta.env.VITE_DEMO_MODE === 'true') return
     fetch('/api/health')
       .then(r => setProtectedSession(r.headers.get('X-Authentication') === 'required'))
       .catch(() => setProtectedSession(false))
   }, [])
   useEffect(() => {
+    if (import.meta.env.VITE_DEMO_MODE === 'true') return
     api('/providers/coverage')
       .then((v) => setCoverage(items(v)))
       .catch(showError)
@@ -137,7 +139,7 @@ export function Settings({
     <>
       <div className="page-title">
         <h2>Settings</h2>
-        {protectedSession && <a href="/auth/login">Sign out</a>}
+        {import.meta.env.VITE_DEMO_MODE !== 'true' && protectedSession && <a href="/auth/login">Sign out</a>}
       </div>
       <div className="settings-grid">
         <div>
@@ -198,7 +200,12 @@ export function Settings({
             <p className="hint">Theme changes are saved on this device immediately.</p>
           </section>
         </div>
-        <div>
+        {import.meta.env.VITE_DEMO_MODE === 'true' ? (
+          <section className="card">
+            <h3>Data sources</h3>
+            <p>The demo uses a built-in sample schedule and fictional results. Time zone, theme, presets and saved accumulators are stored in this browser.</p>
+          </section>
+        ) : <div>
           <section className="card">
             <h3>Data sources</h3>
             <label className="check">
@@ -300,7 +307,7 @@ export function Settings({
               )}
             </details>
           </section>
-        </div>
+        </div>}
       </div>
     </>
   )
