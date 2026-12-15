@@ -10,6 +10,10 @@ Expresser turns historical football results into match probabilities. Explore th
 
 ![Overview of competition filters, upcoming Bundesliga fixtures, coverage and match probabilities](docs/assets/screenshots/dashboard.png)
 
+## Live Demo
+
+Browse fictional fixtures, explore match probabilities and team form, and build a sample accumulator. The demo runs in your browser and uses illustrative forecasts and performance figures. [Open the Expresser demo](https://expresser.pages.dev/)
+
 ## Explore the application
 
 | Upcoming matches | Match analysis |
