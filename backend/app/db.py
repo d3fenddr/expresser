@@ -179,15 +179,16 @@ class ApiUsage(Base):
 
 
 class ForecastObservation(Base):
-    """One prospective evaluation point per fixture, separate from user tickets."""
+    """Immutable forecast per fixture, scheduled kickoff and collection horizon."""
     __tablename__ = "forecast_observations"
     fixture_id: Mapped[int] = mapped_column(ForeignKey("fixtures.id"), primary_key=True)
+    horizon_hours: Mapped[int] = mapped_column(Integer, primary_key=True, default=0, server_default="0")
     competition_id: Mapped[int] = mapped_column(Integer)
     home_id: Mapped[int] = mapped_column(Integer)
     away_id: Mapped[int] = mapped_column(Integer)
     cutoff: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    kickoff: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    kickoff: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     model_version: Mapped[str] = mapped_column(String(80))
     quality: Mapped[str] = mapped_column(String(30))
     probabilities: Mapped[dict] = mapped_column(JSON)

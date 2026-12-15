@@ -1,4 +1,23 @@
 """Win, void and loss for one full-time market, shared by evaluation and settlement."""
+from math import floor, isfinite
+
+
+def asian_result(margin: int, line: float) -> str:
+    """Classify a full game result with an integer, half or split-quarter line."""
+    if not isfinite(line) or line * 4 != int(line * 4):
+        raise ValueError("Asian lines must be in quarter-goal steps")
+    lower = floor(line*2)/2
+    upper = lower if line == lower else lower + .5
+    a, b = margin + lower, margin + upper
+    if a > 0:
+        return "won"
+    if b < 0:
+        return "lost"
+    if a < 0:
+        return "half_lost"
+    if b > 0:
+        return "half_won"
+    return "pushed"
 
 
 def settlement(key: str, home: int, away: int) -> str:

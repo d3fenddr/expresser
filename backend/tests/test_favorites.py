@@ -47,7 +47,12 @@ def test_only_complete_fresh_odds_can_replace_limited_history():
     quotes["prices"]["1X"] = 1.06
     assert favorite(grid, "limited", quotes)["price"] == 1.06
     quotes["prices"]["X"] = 9
+    assert favorite(grid, "limited", quotes) is None  # underround rejected in every section
+    quotes["prices"]["P1"] = 1.15
     assert favorite(grid, "limited", quotes)["key"] == "P1"
+    game.actual_kickoff_utc = now
+    assert current_quotes(game, now) is None
+    game.actual_kickoff_utc = None
     game.fetched_at -= timedelta(days=2)
     assert favorite(grid, "limited", current_quotes(game, now)) is None
     for value in (None, 0, True, "1.1", float("inf")):

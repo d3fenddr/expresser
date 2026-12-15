@@ -8,6 +8,7 @@ from math import ceil, exp, factorial, isfinite, log
 from typing import Iterable
 
 from .divisions import Replay
+from .outcomes import asian_result
 from .strength import Correction, LeagueState, VERSION
 
 
@@ -179,13 +180,48 @@ def elo_ratings(matches: Iterable[PastMatch], cutoff: datetime) -> dict[str, flo
     return ratings
 
 
-def markets(matrix: list[list[float]], handicap_min: float = -2.5,
-            handicap_max: float = 2.5) -> list[Market]:
+def square_grid_size(matrix):
     n = len(matrix)
     if (not n or any(len(row) != n for row in matrix)
             or any(not isfinite(p) or p < 0 for row in matrix for p in row)
             or abs(sum(map(sum, matrix)) - 1) > 1e-9):
         raise ValueError("square normalized score matrix required")
+    return n
+
+
+def extra_score_markets(matrix):
+    """Return full-time score markets with distinct half and full settlements."""
+    n = square_grid_size(matrix)
+    margin = [0.] * (2*n - 1)
+    for h, row in enumerate(matrix):
+        for a, p in enumerate(row):
+            margin[n-1+h-a] += p
+
+    def asian(line, side):
+        outcomes = dict.fromkeys(("won", "half_won", "pushed", "half_lost", "lost"), 0.)
+        for i, p in enumerate(margin):
+            outcomes[asian_result((i-n+1)*side, line)] += p
+        return {"line": line, **outcomes}
+
+    european = []
+    for line in (-1, 0, 1):
+        tie = n-1-line
+        european.append({"home_line": line, "home": sum(margin[max(0, tie+1):]),
+                         "draw": margin[tie] if 0 <= tie < len(margin) else 0.,
+                         "away": sum(margin[:max(0, tie)])})
+    return {
+        "draw_no_bet": {"home": asian(0., 1), "away": asian(0., -1)},
+        "european_handicap": european,
+        "asian_quarter_handicap": {
+            team: [asian(line, side) for line in (-1.25, -.75, -.25, .25, .75, 1.25)]
+            for team, side in (("home", 1), ("away", -1))
+        },
+    }
+
+
+def markets(matrix: list[list[float]], handicap_min: float = -2.5,
+            handicap_max: float = 2.5) -> list[Market]:
+    n = square_grid_size(matrix)
     if handicap_min > handicap_max or handicap_min * 2 != int(handicap_min * 2) or handicap_max * 2 != int(handicap_max * 2):
         raise ValueError("handicap bounds must be ordered half-goal steps")
     # Aggregate the four sufficient distributions once for all lines.

@@ -27,7 +27,7 @@ from .analytics import (
     ticket_outcomes,
     walk_forward_backtest,
 )
-from .analytics.core import forecast, probabilities, score_matrix
+from .analytics.core import extra_score_markets, forecast, probabilities, score_matrix
 from .analytics.outcomes import settlement
 from .analytics.divisions import family, Replay, TIERS
 from .analytics.line import blend, fair_line, KEYS
@@ -86,6 +86,9 @@ def aware(dt: datetime) -> datetime:
 
 def current_quotes(f: Fixture, now: datetime) -> dict | None:
     if os.getenv("EXPRESSER_RESULTS_ONLY") == "1":
+        return None
+    actual = getattr(f, "actual_kickoff_utc", None)
+    if actual and aware(actual) <= now:
         return None
     observed = getattr(f, "odds_observed_at", None) or f.fetched_at
     if (f.status == "scheduled" and f.kickoff_utc and aware(f.kickoff_utc) > now
@@ -424,6 +427,7 @@ def analyze(db: Session, f: Fixture, batch: AnalysisBatch | None = None, *, incl
         "prediction_at": cutoff.isoformat(),
         "reconstructed": historical,
         "score_matrix": grid if include_popular else None,
+        "extra_score_markets": extra_score_markets(grid) if include_popular else None,
         "modes": modes,
         "display_mode": ("market" if line["weight"] == 1 else "market_informed") if line else "results_only",
         "features": {
