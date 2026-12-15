@@ -51,6 +51,8 @@ The blend's small lead was inconclusive. Its paired 95% interval for the change 
 
 [All 17 models and evaluation protocol](docs/model/README.md) · [Machine-readable results](backend/app/benchmark.json) · [Accumulator evidence](docs/model/accumulators.json)
 
+The follow-up Penaltyblog tournament compared v3 with new candidates on identical 24-hour and 6-hour forecast cohorts. V3 remained the production model. The observation ledger now tracks five horizons for prospective validation. [Penaltyblog study](docs/model/engine-tournament.md)
+
 ### From results to forecasts
 
 The model updates team attack and defensive strength as results become available. Older evidence fades. A team moving between domestic divisions can carry part of its prior strength. League scoring rates and home advantage anchor sparse samples. A low-score adjustment links the two Poisson distributions. All markets share one score grid, including any accepted calibration. Reliability intervals describe groups of historical predictions. The application flags thin samples and withholds unsupported rankings.

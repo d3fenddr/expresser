@@ -1,0 +1,12 @@
+-c requirements-prod.txt
+# Imports exercised by the offline Penaltyblog wheel. Install it separately
+# with --no-deps to omit the optional-at-runtime orjson dependency.
+fsspec==2026.9.0
+lxml==6.2.1
+matplotlib==3.11.2
+networkx==3.7
+pandas==3.1.2
+plotly==7.2.0
+pulp==4.3.1
+tabulate==0.10.0
+tqdm==4.70.2

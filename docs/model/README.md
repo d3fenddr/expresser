@@ -1,5 +1,7 @@
 # Model selection and validation
 
+[Follow-up Penaltyblog tournament and prospective horizon tracking](engine-tournament.md)
+
 **Decision** · Retain `class-poisson-v3` with its current parameters. No alternative cleared the development rule. No additional league correction earned activation. A report from an already inspected period cannot certify an improvement on future matches.
 
 ## Chronology
