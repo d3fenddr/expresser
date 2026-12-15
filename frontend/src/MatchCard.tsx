@@ -1,0 +1,173 @@
+import { ChartNoAxesColumn, Earth, Trophy } from 'lucide-react'
+import { createContext, useContext, useState } from 'react'
+import { kickoff, percent } from './api'
+import { clubName, monogram } from './clubNames'
+import type { Fixture } from './shared'
+
+const flags = import.meta.glob<string>(
+  '/node_modules/flag-icons/flags/4x3/{ad,al,am,at,az,ba,be,bg,by,ch,cy,cz,de,dk,ee,es,fi,fo,fr,gb-eng,gb-nir,gb-sct,gb-wls,ge,gi,gr,hr,hu,ie,il,is,it,kz,lt,lu,lv,md,me,mk,mt,nl,no,pl,pt,ro,rs,ru,sa,se,si,sk,sm,tr,ua,xk}.svg',
+  { eager: true, query: '?url', import: 'default' },
+)
+const cupIcons: Record<string, string> = {
+  'uefa.cl': 'uefa.champions',
+  'uefa.el': 'uefa.europa',
+  'uefa.ecl': 'uefa.europa.conf',
+}
+export function Flag({ code, competition }: { code?: string; competition?: string }) {
+  if (competition && cupIcons[competition]) return <Trophy size={18} aria-hidden="true" />
+  const local: Record<string, string> = { ENG: 'gb-eng', SCO: 'gb-sct', WAL: 'gb-wls', NIR: 'gb-nir' }
+  const key = code && (local[code] || code.toLowerCase())
+  const src = flags['/node_modules/flag-icons/flags/4x3/' + key + '.svg']
+  return src ? <img className="flag" src={src} alt="" width="20" height="15" /> : <Earth size={18} aria-hidden="true" />
+}
+
+const statuses: Record<string, string> = {
+  scheduled: 'Scheduled',
+  final: 'Full time',
+  postponed: 'Postponed',
+  cancelled: 'Cancelled',
+  abandoned: 'Abandoned',
+  live: 'Live',
+  in_progress: 'Live',
+}
+export function statusName(f: Fixture) {
+  if ((f.status === 'live' || f.status === 'in_progress') && f.data_status === 'stale') return 'Last reported'
+  if (f.status === 'scheduled' && f.kickoff_utc && Date.parse(f.kickoff_utc) < Date.now()) return 'Awaiting result'
+  return statuses[f.status || ''] || 'Unknown status'
+}
+export function canAdd(f: Fixture) {
+  return (
+    f.status === 'scheduled' &&
+    f.schedule_precision !== 'date_only' &&
+    !!f.kickoff_utc &&
+    Date.parse(f.kickoff_utc) > Date.now()
+  )
+}
+export function score(f: Fixture) {
+  return f.home_goals != null && f.away_goals != null ? f.home_goals + ' : ' + f.away_goals : null
+}
+export const CrestIds = createContext<{ crests: Record<string, string>; dark: boolean }>({ crests: {}, dark: false })
+// Private builds may opt in to locally licensed PNG files. Never fetch badges from third-party CDNs.
+export function Crest({ name = '', size = 20 }: { name?: string; size?: number }) {
+  const { crests } = useContext(CrestIds)
+  const id = crests[name]?.replace(':', '/')
+  const [failed, setFailed] = useState('')
+  if (id && failed !== id && /^(?:(?:scores|espn)\/)?[0-9]{1,16}$/.test(id)) {
+    return <img className="crest" src={'/crests/' + id + '.png'} width={size} height={size} alt=""
+      loading="lazy" onError={() => setFailed(id)} />
+  }
+  const code = clubName(name)
+  let hash = 0
+  for (const letter of code) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0
+  return (
+    <span className="club-badge" aria-hidden="true" style={{
+      width: size, height: size, fontSize: Math.max(9, size * .36),
+      backgroundColor: 'hsl(' + (hash % 360) + ' 68% 79%)',
+    }}>{monogram(name)}</span>
+  )
+}
+
+export function TeamPair({ home, away }: { home?: string; away?: string }) {
+  return (
+    <>
+      <Crest name={home} size={17} /> {clubName(home) || 'Home'} / <Crest name={away} size={17} />{' '}
+      {clubName(away) || 'Away'}
+    </>
+  )
+}
+export type MatchActions = { openFixture: (id: number) => void }
+export const decimalOdd = (value: number) =>
+  new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+
+function MatchOdds({ fixture }: { fixture: Fixture }) {
+  const odds = fixture.odds
+  if (!odds) return <small className="odds-absent">No odds</small>
+  return (
+    <span className="match-odds" title={odds ? odds.provider + ' · ' + odds.source : 'Odds unavailable'}>
+      {(
+        [
+          ['P1', 'Home'],
+          ['X', 'Draw'],
+          ['P2', 'Away'],
+        ] as const
+      ).map(([key, label]) => (
+        <span key={key}>
+          <small>{label}</small>
+          <b>{odds?.prices[key] ? decimalOdd(odds.prices[key]) : '–'}</b>
+        </span>
+      ))}
+    </span>
+  )
+}
+function FavoriteOdds({ pick }: { pick: NonNullable<Fixture['favorite']> }) {
+  const label = { P1: 'Home', P2: 'Away', '1X': '1X', X2: 'X2' }[pick.key]
+  const kind = pick.key.startsWith('P') ? 'Win' : 'Double chance'
+  return (
+    <span className="favorite-odds">
+      <small>{kind}{pick.source === 'hybrid' ? ' · hybrid' : ''}</small>
+      <strong>{label} · {percent(pick.probability)}</strong>
+      {(pick.price || pick.source === 'odds') && (
+        <small>
+          {pick.source === 'odds' ? 'Market' : 'Odds'}
+          {pick.price ? ' ' + decimalOdd(pick.price) : ''}
+        </small>
+      )}
+    </span>
+  )
+}
+
+type RowProps = {
+  openFixture: MatchActions['openFixture']
+  fixture: Fixture
+  timezone: string
+  active: boolean
+  onSelect: () => void
+}
+export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture }: RowProps) {
+  const time = kickoff(f.kickoff_utc, f.schedule_precision, timezone)
+  const home = clubName(f.home_team) || 'Home'
+  const away = clubName(f.away_team) || 'Away'
+  const teams = home + ' and ' + away
+  const favoriteHome = f.favorite?.key === 'P1' || f.favorite?.key === '1X'
+  return (
+    <article className={'match-card' + (active ? ' selected' : '')}>
+      <button className="match-select" onClick={onSelect} aria-pressed={active} title={statusName(f)}>
+        <span className="row-time">
+          {time ? <time dateTime={f.kickoff_utc}>{time}</time> : <>Time TBC</>}
+          {f.favorite && score(f) && <small title="Full time">{score(f)}</small>}
+        </span>
+        <span className="pair">
+          <span className={favoriteHome ? 'favored-team' : undefined}>
+            <Crest name={f.home_team} />
+            {home}
+          </span>
+          <span className={f.favorite && !favoriteHome ? 'favored-team' : undefined}>
+            <Crest name={f.away_team} />
+            {away}
+          </span>
+        </span>
+        {f.favorite ? (
+          <FavoriteOdds pick={f.favorite} />
+        ) : score(f) ? (
+          <strong className="score">
+            {score(f)}
+            {f.status === 'live' && <small>{statusName(f)}</small>}
+          </strong>
+        ) : f.status !== 'scheduled' || statusName(f) === 'Awaiting result' ? (
+          <small>{statusName(f)}</small>
+        ) : (
+          <MatchOdds fixture={f} />
+        )}
+      </button>
+      <button
+        className="icon analyze"
+        title="Compare teams"
+        aria-label={'Compare teams, ' + teams}
+        onClick={() => openFixture(f.id)}
+      >
+        <ChartNoAxesColumn />
+        <span className="visually-hidden">Compare</span>
+      </button>
+    </article>
+  )
+}

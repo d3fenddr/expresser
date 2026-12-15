@@ -1,0 +1,227 @@
+.model-workspace {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.model-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.model-workspace .card,
+.model-workspace .table-wrap {
+  min-width: 0;
+}
+.model-workspace p {
+  margin: 12px 0;
+}
+.model-workspace .actions {
+  margin: 16px 0;
+}
+.model-workspace .simple-list li {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.model-workspace .simple-list small {
+  width: 100%;
+  color: var(--muted);
+}
+.model-pass {
+  color: var(--success);
+}
+
+.evaluation-heading,
+.simulation-heading,
+.model-workspace .notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.evaluation-heading {
+  align-items: end;
+}
+.evaluation-heading label {
+  flex: 1 1 300px;
+  min-width: 0;
+  max-width: 420px;
+}
+.evaluation-heading strong {
+  font-size: 13px;
+  line-height: 36px;
+}
+.simulation-heading p {
+  flex: 1 1 420px;
+  margin: 0;
+}
+
+.model-workspace table {
+  font-size: 13px;
+}
+.model-workspace :is(th, td):not(:first-child) {
+  text-align: right;
+}
+.model-workspace tbody th {
+  font-weight: 550;
+  background: var(--surface);
+}
+.model-workspace .evaluation-table {
+  width: 100%;
+  min-width: 0;
+}
+.evaluation-table small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.evaluation-table td {
+  white-space: nowrap;
+  vertical-align: middle;
+  font-size: 14px;
+}
+.evaluation-table td:nth-child(2) {
+  font-size: 16px;
+  font-weight: 650;
+}
+.evaluation-table th {
+  white-space: normal;
+}
+
+.simulation-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 12px;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  row-gap: 16px;
+}
+
+.simulation-totals div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 16px;
+  gap: 4px;
+}
+
+.simulation-totals div + div {
+  border-left: 1px solid var(--line);
+}
+.simulation-totals div:first-child {
+  padding-left: 0;
+}
+.simulation-totals dt {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.simulation-totals dd {
+  font-size: 22px;
+  font-weight: 650;
+  margin: 0;
+}
+.model-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 20px 0 12px;
+}
+.model-views button {
+  background: var(--surface);
+  border-color: var(--surface);
+}
+.model-views button:hover {
+  background: var(--soft);
+}
+.model-views button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+.simulation-table :is(th, td) {
+  white-space: nowrap;
+}
+.simulation-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+}
+.simulation-table thead th:first-child {
+  background: var(--soft);
+}
+.model-scale {
+  position: relative;
+  display: block;
+  width: 80px;
+  height: 5px;
+  margin: 8px 0 4px auto;
+  background: var(--line);
+}
+
+.model-scale span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.model-scale i {
+  position: absolute;
+  top: -3px;
+  height: 11px;
+  width: 2px;
+  background: var(--ink);
+  outline: 1px solid var(--surface);
+}
+
+@media (max-width: 920px) {
+  .model-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .simulation-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .simulation-totals div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .simulation-totals dd {
+    font-size: 19px;
+  }
+  .simulation-table th:first-child {
+    min-width: 100px;
+    max-width: 140px;
+    white-space: normal;
+  }
+  .evaluation-heading strong {
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 480px) {
+  .evaluation-table :is(th, td),
+  .simulation-table :is(th, td) {
+    padding: 8px 4px;
+  }
+  .evaluation-table small,
+  .evaluation-table thead th {
+    font-size: 12px;
+  }
+  .evaluation-table th:first-child {
+    width: 46%;
+  }
+  .evaluation-table td:nth-child(2) {
+    font-size: 14px;
+  }
+  .model-views button {
+    padding-inline: 8px;
+  }
+}

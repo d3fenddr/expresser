@@ -1,0 +1,184 @@
+.popular-markets {
+  container-type: inline-size;
+  font-size: 13px;
+}
+.preview .popular-markets {
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.popular-markets > small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.popular-markets .limited-history {
+  color: var(--warning);
+}
+.popular-body,
+.outcomes {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+.popular-body {
+  margin-top: 12px;
+}
+.outcome-group > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 520;
+}
+.outcome-group dl {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 3px 0 0;
+  gap: 14px;
+}
+.outcome-group dl > div {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.outcome-group dt {
+  font-weight: 550;
+}
+.outcome-group dd {
+  margin: 0;
+  font-weight: 660;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.probability-track {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--soft);
+}
+.probability-track i {
+  display: block;
+  height: 4px;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.popular-lines {
+  border-top: 1px solid var(--line);
+}
+.popular-lines summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  gap: 4px;
+}
+.popular-lines summary::-webkit-details-marker {
+  display: none;
+}
+.popular-lines svg {
+  color: var(--muted);
+  width: 16px;
+}
+.popular-lines details[open] summary {
+  color: var(--accent);
+}
+.popular-lines details[open] svg {
+  transform: rotate(180deg);
+}
+.popular-lines table {
+  table-layout: fixed;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.popular-lines caption {
+  text-align: left;
+  font-weight: 620;
+  padding: 2px 0 8px;
+  overflow-wrap: anywhere;
+}
+.popular-lines caption img {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.popular-lines :is(th, td) {
+  padding: 7px 2px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.popular-lines thead th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.popular-lines tbody th {
+  background: none;
+}
+.popular-lines tbody td {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.popular-lines tbody tr:last-child > * {
+  border-bottom: none;
+}
+.handicap-lines td + td {
+  border-left: 1px solid var(--line);
+}
+.popular-lines tbody tr:hover {
+  background: var(--soft);
+}
+.handicap-lines thead th:nth-child(2) {
+  width: 24%;
+}
+.handicap-lines tbody td:nth-child(2),
+.handicap-lines td span {
+  font-weight: 500;
+  color: var(--muted);
+}
+.handicap-lines td b {
+  display: inline-block;
+  width: 7ch;
+  text-align: right;
+}
+.handicap-lines td span {
+  display: inline-block;
+  width: 3.7ch;
+  text-align: right;
+  color: var(--ink);
+}
+@container (max-width: 310px) {
+  .outcome-group dl {
+    gap: 9px;
+  }
+  .handicap-lines,
+  .outcome-group {
+    font-size: 12px;
+  }
+}
+@container (max-width: 264px) {
+  .handicap-lines td b,
+  .handicap-lines td span {
+    display: block;
+    width: auto;
+    text-align: center;
+  }
+  .outcome-group dl > div {
+    flex-direction: column;
+    gap: 0;
+    align-items: center;
+  }
+}
+@container (min-width: 640px) {
+  .popular-body {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+  .popular-lines summary {
+    padding: 15px 0;
+  }
+  .popular-lines {
+    border-bottom: 1px solid var(--line);
+  }
+}

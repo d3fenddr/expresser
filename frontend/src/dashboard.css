@@ -1,0 +1,167 @@
+.topbar { border-bottom: 1px solid var(--line) }
+.topbar .brand { gap: 10px; font-size: 22px; letter-spacing: -.05em; font-weight: 760 }
+.topbar .brand img { width: 30px; height: 30px }
+.topbar .brand:hover:not(:disabled) { background: transparent }
+.sidebar small { display: none }
+button, a { transition: background-color .13s, color .13s }
+:not(.topbar) input:not([type=checkbox], [type=radio]), select { border-color: color-mix(in srgb, var(--edge) 64%, var(--line)) }
+h2 { letter-spacing: -.035em; font-weight: 690 }
+h3 { letter-spacing: -.025em }
+.topbar .sidebar [aria-current] { color: var(--brand) }
+.summary-band {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin: 0 0 22px;
+  overflow: hidden;
+}
+.summary-band > * {
+  padding: 18px 22px;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  color: inherit;
+  position: relative;
+  text-decoration: none;
+}
+.summary-band > * + * { border-left: 1px solid var(--line) }
+.summary-band span { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; font-weight: 550 }
+.summary-band svg { color: var(--accent); width: 16px; height: 16px }
+.summary-band svg:last-child:not(:first-child) { margin-left: auto }
+.summary-band strong { font-size: 30px; line-height: 1.18; font-weight: 660; letter-spacing: -.04em; margin: 3px 0 }
+.summary-band small { font-size: 12px; overflow-wrap: anywhere }
+.summary-band meter {
+  position: absolute;
+  top: 46%;
+  right: 22px;
+  width: 32%;
+  height: 10px;
+  accent-color: var(--accent);
+  border: 0;
+}
+.summary-band meter::-webkit-meter-bar { background: var(--line); border: none }
+.summary-band meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: 4px }
+.summary-band a:focus-visible { outline-offset: -4px }
+.context:has(.preview) { max-height: calc(100dvh - 94px) }
+.match-card .match-select, .match-card .match-select:hover:not(:disabled) { padding-block: 10px }
+.league { overflow: clip }
+.match-card .club-badge, .club-badge, .team > .club-badge {
+  display: inline-grid;
+  place-items: center;
+  font-weight: 820;
+  text-indent: -.025em;
+  letter-spacing: -.025em;
+  flex: none;
+  color: #102235;
+  clip-path: polygon(50% 0,96% 12%,94% 57%,86% 72%,70% 87%,50% 98%,30% 87%,14% 72%,6% 57%,4% 12%);
+  border-radius: 0;
+  vertical-align: middle;
+  padding-bottom: .14em;
+}
+.team:last-child > .club-badge { color: #102235 }
+.scoreboard { background: var(--soft); border-radius: var(--radius) var(--radius) 0 0 }
+.preview .scoreboard { border-radius: 0 }
+.preview .contest { margin: 16px 0 12px }
+.preview .outcome-group dl > div { gap: 4px }
+.preview .outcome-group dl { gap: 8px }
+.preview .outcome-group:first-child dt { font-size: 12px }
+.preview .popular-markets h4 { font-size: 15px }
+.preview .popular-body { margin-top: 10px }
+.preview .preview-inner { padding-bottom: 0 }
+.preview-action { margin-bottom: 0 }
+.result { border-radius: 5px }
+.outcomes .outcome-group:first-child dl > div:nth-child(2) i { background: var(--muted) }
+.outcomes .outcome-group:first-child dl > div:nth-child(3) i { background: var(--away) }
+.outcomes .outcome-group:first-child dl > div:nth-child(2) dd,
+.outcomes .outcome-group:first-child dl > div:nth-child(3) dd { color: var(--ink) }
+.analysis > .card .popular-market h4 { font-size: 17px }
+.analysis .popular-markets .outcome-group:first-child dd { font-size: 17px }
+.policy-note { color: var(--warning) }
+.study-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: -4px 0 18px; color: var(--muted); font-size: 13px }
+.study-note strong { color: var(--accent) }
+.study-note span:last-child { margin-left: auto }
+.chart-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px }
+.chart-grid > section:only-child { grid-column: 1 / -1 }
+.analysis-charts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.reliability svg { width: 100%; max-height: 245px; font-size: 11px; fill: var(--muted) }
+.reliability summary { color: var(--accent); font-size: 13px; padding-bottom: 0 }
+.performance th, .performance td, .modes td { text-align: right; white-space: nowrap; padding: 10px }
+.performance th:first-child { text-align: left }
+.performance .selected > * { color: var(--accent); background: var(--selected) }
+.performance tbody th, .modes tbody th { background: transparent }
+.performance .table-wrap { max-height: 395px; scrollbar-width: thin }
+.performance thead th { position: sticky; top: 0; background: var(--soft) }
+.performance tbody tr:hover { background: var(--soft) }
+.performance .segments .model-views { margin: 8px 0 12px }
+.bin-bar { display: block; height: 4px; margin-left: auto; background: var(--accent) }
+.modes :is(th, td) { padding: 10px 6px }
+.modes thead th:not(:first-child) { text-align: right }
+.reliability-note { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px }
+.reliability-note p { color: var(--muted); margin-block: 5px }
+.heatmap table { table-layout: fixed; border-collapse: separate; border-spacing: 3px }
+.heatmap :is(th, td) { border: none; padding: 9px 1px; border-radius: 4px; text-align: center; vertical-align: middle }
+.heatmap td { font-weight: 620 }
+.heatmap th { background: transparent; color: var(--muted); font-size: 12px }
+.heatmap tr:hover > * { outline: 1px solid var(--edge) }
+.slip-form .ticket-filters label.check { display: flex }
+.slip-form .ticket-filters input[type=checkbox] { width: 17px }
+.slip-form .ticket-filters fieldset { padding: 8px; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius) }
+.slip-form .ticket-filters .filter-columns > div { max-height: 200px; overflow-y: auto; margin: 14px 0 }
+.slip-form .ticket-filters .quick-actions, .preset-row { display: flex; flex-wrap: wrap; gap: 4px }
+.slip-form .ticket-filters summary > span { display: block; font-size: 12px; color: var(--muted) }
+.slip-form .ticket-filters .market-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.slip-form .ticket-filters .filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.slip-form .ticket-filters .ticket-switches { grid-template-columns: 1fr }
+.slip-leg .leg-meta:last-child { line-height: 1.6 }
+.slip-time { line-height: 1.6; font-size: 13px }
+@media (min-width: 1101px) {
+  .sidebar button:not(.settings-nav) svg { display: block; width: 17px; height: 17px }
+}
+@media (max-width: 1100px) {
+  .summary-band > * { padding: 14px }
+  .summary-band strong { font-size: 26px }
+  .summary-band meter { display: none }
+}
+@media (max-width: 959px) {
+  .summary-band { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .summary-band > *:nth-child(odd) { border-left: none }
+  .summary-band > *:nth-child(n+3) { border-top: 1px solid var(--line) }
+  .chart-grid { grid-template-columns: 1fr; gap: 0; min-width: 0 }
+  .study-note span:last-child { margin-left: 0 }
+  .heatmap { max-width: 100% }
+}
+@media (max-width: 700px) {
+  .sidebar .models-nav span, .sidebar .tickets-nav span { display: none }
+  .sidebar button small { display: inline; color: inherit; font-size: inherit }
+  .sidebar button { min-width: 0; padding-inline: 2px }
+  .topbar .sidebar [aria-current] { color: var(--accent) }
+  .summary-band { margin-bottom: 12px }
+  .summary-band > * { padding: 12px; gap: 3px }
+  .summary-band strong { font-size: 23px; margin: 0 }
+  .summary-band small { font-size: 11px }
+  .summary-band span { font-size: 12px; gap: 4px }
+  .summary-band svg { width: 14px; height: 14px }
+  .summary-band svg:last-child:not(:first-child) { display: none }
+  .summary-band > *:nth-child(even) { padding-left: 14px }
+  .heatmap :is(th, td), .modes :is(th, td) { padding: 8px 2px; font-size: 12px }
+  .performance :is(th, td) { padding: 9px 7px }
+  .match-odds small { font-size: 9px }
+  .slip-leg .leg-meta:last-child { grid-row: 4 }
+}
+@media (max-width: 400px) {
+  .sidebar { justify-content: space-evenly }
+  .sidebar button { flex: 1 1 0; font-size: 10px }
+  .summary-band > * { padding: 10px }
+  .summary-band > *:nth-child(even) { padding-left: 10px }
+  .summary-band span { font-size: 11.5px }
+  .summary-band small { font-size: 10.5px }
+  .heatmap :is(th, td) { font-size: 11px }
+}
+@media (max-width: 350px) {
+  .summary-band span svg { display: none }
+  .sidebar button { font-size: 9px }
+  .modes :is(th, td) { font-size: 11px }
+}

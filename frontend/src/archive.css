@@ -1,0 +1,171 @@
+.archive {
+  --archive-tracks: minmax(0, 1fr) 188px 175px 152px 16px;
+}
+
+.archive .archive-filters {
+  grid-template-columns: minmax(200px, 1.5fr) repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+
+.archive .ticket-records {
+  grid-template-columns: minmax(200px, 1.5fr) repeat(2, minmax(0, 1fr)) auto;
+}
+
+.archive-list {
+  margin-top: 20px;
+}
+
+.archive-columns,
+.archive-row > summary,
+.archive-leg {
+  display: grid;
+  grid-template-columns: var(--archive-tracks);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.archive-columns {
+  border-radius: var(--radius);
+  background: var(--soft);
+}
+
+.archive-columns,
+.archive-time,
+.archive-match small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.archive-list > .archive-row {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.archive-row > summary {
+  font-weight: 400;
+  list-style: none;
+}
+
+.archive-row > summary::-webkit-details-marker,
+.archive-row > summary::after {
+  display: none;
+}
+
+.archive-row > summary:hover,
+.archive-row[open] > summary {
+  background: var(--selected);
+}
+
+.archive-row > summary:active {
+  background: var(--soft);
+}
+
+.archive-row[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.archive-match {
+  display: grid;
+  gap: 4px;
+}
+
+.archive-pick {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+
+.archive-outcome {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.archive-outcome.won {
+  color: var(--success);
+}
+
+.archive-outcome.lost {
+  color: var(--danger);
+}
+
+.archive-detail {
+  padding: 16px;
+  background: var(--soft);
+}
+
+.archive-leg {
+  grid-template-columns: minmax(0, 1fr) 175px 152px;
+  padding-inline: 0;
+  border-top: 1px solid var(--line);
+}
+
+.archive-empty {
+  padding: 32px 8px;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .archive .archive-filters:not(.ticket-records) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .archive {
+    --archive-tracks: minmax(0, 1fr) 136px 136px 128px 16px;
+  }
+}
+
+@media (max-width: 800px) {
+  .archive .archive-filters:not(.ticket-records),
+  .archive .ticket-records {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .archive-columns {
+    display: none;
+  }
+
+  .archive-row > summary,
+  .archive-leg {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding-inline: 4px;
+  }
+
+  .archive-time,
+  .archive-leg > span:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .archive-match {
+    grid-column: 1;
+  }
+
+  .archive-row > summary svg {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .archive-outcome {
+    text-align: right;
+  }
+}
+
+@media (max-width: 480px) {
+  .archive .archive-filters > label:first-child,
+  .archive .archive-filters:not(.ticket-records) > label:nth-child(2),
+  .archive .ticket-records > button {
+    grid-column: 1 / -1;
+  }
+
+  .archive .tabs > button {
+    white-space: normal;
+  }
+
+  .archive-detail {
+    padding: 12px;
+  }
+}
