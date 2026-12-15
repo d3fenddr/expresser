@@ -20,7 +20,7 @@ A new prospective ledger preserves first pre-match estimates. The local check on
 
 ## Application and operations
 
-The English interface includes a competition browser, responsive match preview, detailed comparison, market tables, score heatmap, favorites, saved selections, settings and calibration diagnostics. Browser dates respect local calendar boundaries. The dashboard distinguishes stale records, limited samples and missing prices. The simple builder exposes both probability bounds and an optional quoted-price requirement. The default upper limit is 92%. High estimates are exploratory.
+The English interface includes a competition browser, responsive match preview, detailed comparison, market tables, score heatmap, Strong Favorites, saved selections, settings and calibration diagnostics. Browser dates respect local calendar boundaries. The dashboard distinguishes stale records, limited samples and missing prices. The simple builder exposes both probability bounds and an optional quoted-price requirement. The default upper limit is 92%. High estimates are exploratory.
 
 The prediction path reuses competition history within each request. Market probabilities are computed from four shared distributions. Fixture queries use new status and kickoff indexes. The performance page reads frozen aggregates without fitting models in the request. The local accumulator reconstruction took about 3.8 seconds versus 6.8 seconds for the previous calculation. These are single-run measurements with changed eligibility rules, so they cannot isolate a speedup.
 

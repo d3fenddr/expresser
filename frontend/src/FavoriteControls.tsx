@@ -48,7 +48,7 @@ function formatList({ from, to, timezone, rows, threshold, market }: Props) {
     'Matches ' + rows.length,
   ].filter(Boolean)
   return [
-    'Favorites · ' + dates + ' · ' + timezone,
+    'Strong Favorites · ' + dates + ' · ' + timezone,
     criteria.join(' · '),
     ...lines,
   ].join('\n')

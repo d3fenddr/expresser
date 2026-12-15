@@ -22,7 +22,7 @@ Expresser turns historical football results into match probabilities. Explore th
 
 These browser captures use the results-only mode on a private database. A fresh installation starts with a competition catalog and no match history.
 
-- Browse fixtures by local date, competition and team. Date-only fixtures keep their unknown kickoff time.
+- Browse fixtures by local date, competition and team. Date-only fixtures keep their unknown kickoff time. Use **Strong Favorites** to filter teams by predicted win probability.
 - Compare attack, defense, form, previous meetings and the joint distribution of goals. Inspect the sample sizes and source timestamps.
 - Separate sporting estimates, normalized market prices and market-informed forecasts. Missing or stale prices are identified.
 - Build and revisit accumulators with one selection per match. Wins, pushes and losses are distinct. Joint estimates assume independence.

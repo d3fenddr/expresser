@@ -4,7 +4,7 @@ import {
   ChartSpline,
   House,
   Layers,
-  Star,
+  TrendingUp,
   Settings as SettingsIcon,
   X,
 } from 'lucide-react'
@@ -28,7 +28,7 @@ import {
 const pages = [
   ['overview', 'Overview', House],
   ['matches', 'Matches', CalendarDays],
-  ['favorites', 'Favorites', Star],
+  ['favorites', 'Strong Favorites', TrendingUp],
   ['tickets', 'Accumulator', Layers],
   ['models', 'Performance', ChartSpline],
   ['settings', 'Settings', SettingsIcon],

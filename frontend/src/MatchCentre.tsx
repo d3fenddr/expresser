@@ -639,7 +639,7 @@ export function MatchCentre({
     <>
       <div className="page-title">
         <div>
-          <h2>{home ? 'Overview' : favorites ? 'Favorites' : 'Matches'}</h2>
+          <h2>{home ? 'Overview' : favorites ? 'Strong Favorites' : 'Matches'}</h2>
           <span className="timezone">
             <Clock3 />
             {timezone}
