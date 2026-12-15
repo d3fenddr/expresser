@@ -1,0 +1,425 @@
+{
+  "reconstruction": {
+    "model_version": "class-poisson-v3",
+    "mode": "reconstruction",
+    "coverage": {
+      "excluded_duplicate_rows": 0,
+      "exact_completed_matches": 7778,
+      "window_matches": 6627,
+      "known_schedule": 0,
+      "eligible_matches": 6368,
+      "unknown_schedule": 6627,
+      "late_schedule": 0,
+      "origins": 198,
+      "origins_with_tickets": 140,
+      "selection_rate": 0.1678
+    },
+    "scope": "Completed fixtures only. No historical prices. Ticket estimates assume independence.",
+    "availability": "Assumes archived schedules and next-day results when observation times are missing.",
+    "strategies": {
+      "conservative": {
+        "min_history": 10,
+        "min_prob": 0.65,
+        "min_score": 0.58,
+        "max_legs": 5
+      },
+      "balanced": {
+        "min_history": 7,
+        "min_prob": 0.55,
+        "min_score": 0.48,
+        "max_legs": 8
+      },
+      "extended": {
+        "min_history": 5,
+        "min_prob": 0.48,
+        "min_score": 0.4,
+        "max_legs": 12
+      }
+    },
+    "simulation_period": {
+      "from": "2023-02-21T18:30:00+00:00",
+      "to": "2026-12-01T18:30:00+00:00",
+      "last_window_end": "2026-12-08T18:30:00+00:00",
+      "step_days": 7
+    },
+    "summary": {
+      "total_tickets_simulated": 1113,
+      "total_legs_simulated": 5553,
+      "unique_matches": 1112,
+      "unique_selections": 1112,
+      "unique_tickets": 417,
+      "overlap_count": 4441,
+      "repeated_tickets": 696,
+      "overall_leg_win_rate": 0.9263,
+      "overall_leg_no_loss_rate": 0.9263,
+      "leg_ci_95": [
+        0.9101,
+        0.9419
+      ],
+      "ece": 0.0086,
+      "won": 1030,
+      "pushed": 0,
+      "lost": 82,
+      "push_rate": 0.0,
+      "mean_predicted": 0.9177,
+      "distinct_ticket_metrics": {
+        "ticket_count": 417,
+        "won": 281,
+        "pushed": 0,
+        "lost": 136,
+        "win_rate": 0.6739,
+        "no_loss_rate": 0.6739,
+        "push_rate": 0.0,
+        "mean_predicted": 0.6455,
+        "gap": 0.0283,
+        "blocks": 43,
+        "ci_95": [
+          0.5957,
+          0.7438
+        ],
+        "gap_ci_95": [
+          -0.05,
+          0.0984
+        ],
+        "mean_independence_prob": 0.6455,
+        "independence_gap": 0.0283
+      }
+    },
+    "intervals": {
+      "method": "percentile bootstrap of non-empty forecast-origin blocks",
+      "block_days": 28,
+      "resamples": 2000,
+      "seed": 92417,
+      "minimum_blocks": 8,
+      "degenerate_intervals": "suppressed"
+    },
+    "probability_buckets": {
+      "[0.45, 0.55)": {
+        "count": 0,
+        "observed_win_rate": null
+      },
+      "[0.55, 0.65)": {
+        "count": 0,
+        "observed_win_rate": null
+      },
+      "[0.65, 0.75)": {
+        "count": 0,
+        "observed_win_rate": null
+      },
+      "[0.75, 0.95)": {
+        "legs_count": 1112,
+        "won": 1030,
+        "pushed": 0,
+        "lost": 82,
+        "win_rate": 0.9263,
+        "no_loss_rate": 0.9263,
+        "push_rate": 0.0,
+        "mean_predicted": 0.9177,
+        "gap": 0.0086,
+        "blocks": 43,
+        "ci_95": [
+          0.9101,
+          0.9419
+        ],
+        "gap_ci_95": [
+          -0.0077,
+          0.0242
+        ],
+        "count": 1112,
+        "observed_win_rate": 0.9263,
+        "calibration_error": 0.0086
+      }
+    },
+    "ticket_size_performance": {
+      "3_legs": {
+        "ticket_count": 140,
+        "won": 111,
+        "pushed": 0,
+        "lost": 29,
+        "win_rate": 0.7929,
+        "no_loss_rate": 0.7929,
+        "push_rate": 0.0,
+        "mean_predicted": 0.7766,
+        "gap": 0.0162,
+        "blocks": 43,
+        "ci_95": [
+          0.7226,
+          0.8572
+        ],
+        "gap_ci_95": [
+          -0.0541,
+          0.0805
+        ],
+        "mean_independence_prob": 0.7766,
+        "independence_gap": 0.0162
+      },
+      "5_legs": {
+        "ticket_count": 139,
+        "won": 96,
+        "pushed": 0,
+        "lost": 43,
+        "win_rate": 0.6906,
+        "no_loss_rate": 0.6906,
+        "push_rate": 0.0,
+        "mean_predicted": 0.6549,
+        "gap": 0.0358,
+        "blocks": 42,
+        "ci_95": [
+          0.5972,
+          0.7738
+        ],
+        "gap_ci_95": [
+          -0.0575,
+          0.1188
+        ],
+        "mean_independence_prob": 0.6549,
+        "independence_gap": 0.0358
+      },
+      "8_legs": {
+        "ticket_count": 138,
+        "won": 74,
+        "pushed": 0,
+        "lost": 64,
+        "win_rate": 0.5362,
+        "no_loss_rate": 0.5362,
+        "push_rate": 0.0,
+        "mean_predicted": 0.5031,
+        "gap": 0.0331,
+        "blocks": 41,
+        "ci_95": [
+          0.4361,
+          0.6284
+        ],
+        "gap_ci_95": [
+          -0.0671,
+          0.1257
+        ],
+        "mean_independence_prob": 0.5031,
+        "independence_gap": 0.0331
+      }
+    }
+  },
+  "api": {
+    "model_version": "class-poisson-v3",
+    "mode": "reconstruction",
+    "coverage": {
+      "excluded_duplicate_rows": 0,
+      "exact_completed_matches": 7778,
+      "window_matches": 6627,
+      "known_schedule": 0,
+      "eligible_matches": 6368,
+      "unknown_schedule": 6627,
+      "late_schedule": 0,
+      "origins": 198,
+      "origins_with_tickets": 140,
+      "selection_rate": 0.10533
+    },
+    "scope": "Completed fixtures only. No historical prices. Ticket estimates assume independence.",
+    "availability": "Assumes archived schedules and next-day results when observation times are missing.",
+    "strategies": {
+      "conservative": {
+        "min_history": 10,
+        "min_prob": 0.65,
+        "min_score": 0.58,
+        "max_legs": 5
+      },
+      "balanced": {
+        "min_history": 7,
+        "min_prob": 0.55,
+        "min_score": 0.48,
+        "max_legs": 8
+      },
+      "extended": {
+        "min_history": 5,
+        "min_prob": 0.48,
+        "min_score": 0.4,
+        "max_legs": 12
+      }
+    },
+    "simulation_period": {
+      "from": "2023-02-21T18:30:00+00:00",
+      "to": "2026-12-01T18:30:00+00:00",
+      "last_window_end": "2026-12-08T18:30:00+00:00",
+      "step_days": 7
+    },
+    "summary": {
+      "total_tickets_simulated": 837,
+      "total_legs_simulated": 3345,
+      "unique_matches": 698,
+      "unique_selections": 698,
+      "unique_tickets": 279,
+      "overlap_count": 2647,
+      "repeated_tickets": 558,
+      "overall_leg_win_rate": 0.9284,
+      "overall_leg_no_loss_rate": 0.9284,
+      "leg_ci_95": [
+        0.9066,
+        0.9482
+      ],
+      "ece": 0.0096,
+      "won": 648,
+      "pushed": 0,
+      "lost": 50,
+      "push_rate": 0.0,
+      "mean_predicted": 0.9188,
+      "distinct_ticket_metrics": {
+        "ticket_count": 279,
+        "won": 207,
+        "pushed": 0,
+        "lost": 72,
+        "win_rate": 0.7419,
+        "no_loss_rate": 0.7419,
+        "push_rate": 0.0,
+        "mean_predicted": 0.7159,
+        "gap": 0.026,
+        "blocks": 43,
+        "ci_95": [
+          0.6643,
+          0.8145
+        ],
+        "gap_ci_95": [
+          -0.0518,
+          0.0986
+        ],
+        "mean_independence_prob": 0.7159,
+        "independence_gap": 0.026
+      }
+    },
+    "intervals": {
+      "method": "percentile bootstrap of non-empty forecast-origin blocks",
+      "block_days": 28,
+      "resamples": 2000,
+      "seed": 92417,
+      "minimum_blocks": 8,
+      "degenerate_intervals": "suppressed"
+    },
+    "probability_buckets": {
+      "[0.45, 0.55)": {
+        "count": 0,
+        "observed_win_rate": null
+      },
+      "[0.55, 0.65)": {
+        "count": 0,
+        "observed_win_rate": null
+      },
+      "[0.65, 0.75)": {
+        "count": 0,
+        "observed_win_rate": null
+      },
+      "[0.75, 0.95)": {
+        "legs_count": 698,
+        "won": 648,
+        "pushed": 0,
+        "lost": 50,
+        "win_rate": 0.9284,
+        "no_loss_rate": 0.9284,
+        "push_rate": 0.0,
+        "mean_predicted": 0.9188,
+        "gap": 0.0096,
+        "blocks": 43,
+        "ci_95": [
+          0.9066,
+          0.9482
+        ],
+        "gap_ci_95": [
+          -0.0122,
+          0.0293
+        ],
+        "count": 698,
+        "observed_win_rate": 0.9284,
+        "calibration_error": 0.0096
+      }
+    },
+    "ticket_size_performance": {
+      "3_legs": {
+        "ticket_count": 140,
+        "won": 111,
+        "pushed": 0,
+        "lost": 29,
+        "win_rate": 0.7929,
+        "no_loss_rate": 0.7929,
+        "push_rate": 0.0,
+        "mean_predicted": 0.7766,
+        "gap": 0.0162,
+        "blocks": 43,
+        "ci_95": [
+          0.7226,
+          0.8572
+        ],
+        "gap_ci_95": [
+          -0.0541,
+          0.0805
+        ],
+        "mean_independence_prob": 0.7766,
+        "independence_gap": 0.0162
+      },
+      "5_legs": {
+        "ticket_count": 139,
+        "won": 96,
+        "pushed": 0,
+        "lost": 43,
+        "win_rate": 0.6906,
+        "no_loss_rate": 0.6906,
+        "push_rate": 0.0,
+        "mean_predicted": 0.6549,
+        "gap": 0.0358,
+        "blocks": 42,
+        "ci_95": [
+          0.5972,
+          0.7738
+        ],
+        "gap_ci_95": [
+          -0.0575,
+          0.1188
+        ],
+        "mean_independence_prob": 0.6549,
+        "independence_gap": 0.0358
+      }
+    }
+  },
+  "strict": {
+    "model_version": "class-poisson-v3",
+    "mode": "strict",
+    "coverage": {
+      "excluded_duplicate_rows": 0,
+      "exact_completed_matches": 7778,
+      "window_matches": 6627,
+      "known_schedule": 0,
+      "eligible_matches": 0,
+      "unknown_schedule": 6627,
+      "late_schedule": 0,
+      "origins": 198,
+      "origins_with_tickets": 0
+    },
+    "scope": "Completed fixtures only. No historical prices. Ticket estimates assume independence.",
+    "availability": "Requires locally observed schedules and results.",
+    "strategies": {
+      "conservative": {
+        "min_history": 10,
+        "min_prob": 0.65,
+        "min_score": 0.58,
+        "max_legs": 5
+      },
+      "balanced": {
+        "min_history": 7,
+        "min_prob": 0.55,
+        "min_score": 0.48,
+        "max_legs": 8
+      },
+      "extended": {
+        "min_history": 5,
+        "min_prob": 0.48,
+        "min_score": 0.4,
+        "max_legs": 12
+      }
+    },
+    "simulation_period": {
+      "from": "2023-02-21T18:30:00+00:00",
+      "to": "2026-12-01T18:30:00+00:00",
+      "last_window_end": "2026-12-08T18:30:00+00:00",
+      "step_days": 7
+    },
+    "error": "No complete accumulators met the requested constraints and availability rules",
+    "simulated_tickets_count": 0
+  }
+}

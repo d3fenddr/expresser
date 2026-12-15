@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 490" role="img" aria-labelledby="title info">
+<title id="title">Change in log loss relative to class-poisson-v3</title>
+<desc id="info">Paired 95% intervals across 2,967 matches in 15 leagues. No challenger lies entirely below zero.</desc>
+<rect width="1040" height="490" fill="#101a26" rx="16"/>
+<g font-family="Arial, sans-serif" fill="#eaf2fa">
+<text x="34" y="46" font-size="26" font-weight="bold">Change in 1X2 log loss relative to class-poisson-v3</text>
+<text x="34" y="78" font-size="17" fill="#bacbdd">15 leagues  /  2,967 fixtures  /  1 Jul – 13 Dec 2026 UTC  /  95% paired weekly intervals</text>
+<g font-size="16">
+<path d="M344.0 105v295" stroke="#334557"/><text x="344.0" y="424" text-anchor="middle">-0.002</text>
+<path d="M450.0 105v295" stroke="#bdcbdb"/><text x="450.0" y="424" text-anchor="middle">0.000</text>
+<path d="M556.0 105v295" stroke="#334557"/><text x="556.0" y="424" text-anchor="middle">0.002</text>
+<path d="M662.0 105v295" stroke="#334557"/><text x="662.0" y="424" text-anchor="middle">0.004</text>
+<path d="M768.0 105v295" stroke="#334557"/><text x="768.0" y="424" text-anchor="middle">0.006</text>
+<path d="M874.0 105v295" stroke="#334557"/><text x="874.0" y="424" text-anchor="middle">0.008</text>
+<text x="34" y="132">Elo blend</text><path d="M359.8 126H464.0M359.8 120v12M464.0 120v12" stroke="#8dbffb" stroke-width="3"/><circle cx="417.8" cy="126" r="6" fill="#58e5b3"/><text x="1006" y="132" text-anchor="end">-0.000607</text>
+<text x="34" y="168">Beta</text><path d="M419.7 162H472.4M419.7 156v12M472.4 156v12" stroke="#8dbffb" stroke-width="3"/><circle cx="445.8" cy="162" r="6" fill="#58e5b3"/><text x="1006" y="168" text-anchor="end">-0.000080</text>
+<text x="34" y="204">Temperature</text><path d="M420.7 198H471.2M420.7 192v12M471.2 192v12" stroke="#8dbffb" stroke-width="3"/><circle cx="445.9" cy="198" r="6" fill="#58e5b3"/><text x="1006" y="204" text-anchor="end">-0.000078</text>
+<text x="34" y="240">Reduced division transfer</text><path d="M380.8 234H504.9M380.8 228v12M504.9 228v12" stroke="#8dbffb" stroke-width="3"/><circle cx="449.0" cy="234" r="6" fill="#58e5b3"/><text x="1006" y="240" text-anchor="end">-0.000018</text>
+<text x="34" y="276">Regularized Dixon-Coles</text><path d="M457.9 270H512.2M457.9 264v12M512.2 264v12" stroke="#8dbffb" stroke-width="3"/><circle cx="484.6" cy="270" r="6" fill="#58e5b3"/><text x="1006" y="276" text-anchor="end">+0.000653</text>
+<text x="34" y="312">Independent Poisson</text><path d="M450.4 306H573.0M450.4 300v12M573.0 300v12" stroke="#8dbffb" stroke-width="3"/><circle cx="512.7" cy="306" r="6" fill="#58e5b3"/><text x="1006" y="312" text-anchor="end">+0.001183</text>
+<text x="34" y="348">Negative binomial</text><path d="M468.0 342H631.3M468.0 336v12M631.3 336v12" stroke="#8dbffb" stroke-width="3"/><circle cx="554.5" cy="342" r="6" fill="#58e5b3"/><text x="1006" y="348" text-anchor="end">+0.001972</text>
+<text x="34" y="384">League only (v2)</text><path d="M414.2 378H791.3M414.2 372v12M791.3 372v12" stroke="#8dbffb" stroke-width="3"/><circle cx="626.5" cy="378" r="6" fill="#58e5b3"/><text x="1006" y="384" text-anchor="end">+0.003330</text>
+<text x="34" y="464" fill="#b6c8d8">Selected comparisons. Negative values favor the challenger. Intervals crossing zero are inconclusive.</text></g></g></svg>

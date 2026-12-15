@@ -1,0 +1,172 @@
+{
+  "de.1": {
+    "test_count": 272,
+    "test_from": "2026-01-17T14:30:00+00:00",
+    "test_to": "2026-12-13T18:30:00+00:00",
+    "brier_score": 0.5928,
+    "log_loss": 0.99537,
+    "ece": 0.0434,
+    "promoted": false,
+    "decision_reason": "Weekly paired evidence is insufficient to activate this correction. Calibration increased Brier score or log loss.",
+    "train_count": 735,
+    "val_count": 331,
+    "correction": {
+      "pace": -0.005893748549145635,
+      "advantage": -0.02318026169279847,
+      "contrast": 0.025794410596962147,
+      "rho": -0.046085992764395206
+    },
+    "diagnostics": {
+      "brier": 0.5928,
+      "log_loss": 0.99537,
+      "ece": 0.0434,
+      "baseline_brier": 0.64474,
+      "baseline_log_loss": 1.06622,
+      "log_loss_delta_ci": [
+        -0.001491,
+        0.004777
+      ],
+      "raw_brier": 0.5915,
+      "raw_log_loss": 0.99378,
+      "sample_count": 272,
+      "calibrated": false,
+      "status": "uncalibrated"
+    }
+  },
+  "en.1": {
+    "test_count": 334,
+    "test_from": "2026-01-04T15:00:00+00:00",
+    "test_to": "2026-12-13T19:00:00+00:00",
+    "brier_score": 0.63738,
+    "log_loss": 1.05634,
+    "ece": 0.05193,
+    "promoted": false,
+    "decision_reason": "Weekly paired evidence is insufficient to activate this correction.",
+    "train_count": 914,
+    "val_count": 415,
+    "correction": {
+      "pace": -0.049713968559329476,
+      "advantage": -0.020237599070219027,
+      "contrast": 0.008368566439913691,
+      "rho": -0.031113884728972075
+    },
+    "diagnostics": {
+      "brier": 0.63738,
+      "log_loss": 1.05634,
+      "ece": 0.05193,
+      "baseline_brier": 0.66701,
+      "baseline_log_loss": 1.10063,
+      "log_loss_delta_ci": [
+        -0.003817,
+        0.002603
+      ],
+      "raw_brier": 0.63768,
+      "raw_log_loss": 1.05687,
+      "sample_count": 334,
+      "calibrated": false,
+      "status": "uncalibrated"
+    }
+  },
+  "es.1": {
+    "test_count": 337,
+    "test_from": "2026-01-25T13:00:00+00:00",
+    "test_to": "2026-12-13T20:00:00+00:00",
+    "brier_score": 0.58867,
+    "log_loss": 0.99083,
+    "ece": 0.04957,
+    "promoted": false,
+    "decision_reason": "Weekly paired evidence is insufficient to activate this correction.",
+    "train_count": 920,
+    "val_count": 416,
+    "correction": {
+      "pace": -0.018564635731033587,
+      "advantage": -0.013652057225725598,
+      "contrast": 0.06779868423836251,
+      "rho": -0.013023559354549921
+    },
+    "diagnostics": {
+      "brier": 0.58867,
+      "log_loss": 0.99083,
+      "ece": 0.04957,
+      "baseline_brier": 0.64124,
+      "baseline_log_loss": 1.06207,
+      "log_loss_delta_ci": [
+        -0.002971,
+        0.001785
+      ],
+      "raw_brier": 0.589,
+      "raw_log_loss": 0.99133,
+      "sample_count": 337,
+      "calibrated": false,
+      "status": "uncalibrated"
+    }
+  },
+  "it.1": {
+    "test_count": 334,
+    "test_from": "2026-01-12T17:30:00+00:00",
+    "test_to": "2026-12-13T19:45:00+00:00",
+    "brier_score": 0.57123,
+    "log_loss": 0.96526,
+    "ece": 0.0515,
+    "promoted": false,
+    "decision_reason": "Weekly paired evidence is insufficient to activate this correction. Calibration increased Brier score or log loss.",
+    "train_count": 916,
+    "val_count": 416,
+    "correction": {
+      "pace": -0.04880813977844958,
+      "advantage": -0.02956200126151602,
+      "contrast": 0.06056201372301846,
+      "rho": -0.05497508730982684
+    },
+    "diagnostics": {
+      "brier": 0.57123,
+      "log_loss": 0.96526,
+      "ece": 0.0515,
+      "baseline_brier": 0.64604,
+      "baseline_log_loss": 1.06767,
+      "log_loss_delta_ci": [
+        -0.000821,
+        0.005823
+      ],
+      "raw_brier": 0.56942,
+      "raw_log_loss": 0.9628,
+      "sample_count": 334,
+      "calibrated": false,
+      "status": "uncalibrated"
+    }
+  },
+  "fr.1": {
+    "test_count": 285,
+    "test_from": "2026-01-03T18:00:00+00:00",
+    "test_to": "2026-12-13T19:45:00+00:00",
+    "brier_score": 0.61216,
+    "log_loss": 1.02017,
+    "ece": 0.0228,
+    "promoted": false,
+    "decision_reason": "Weekly paired evidence is insufficient to activate this correction. Calibration increased Brier score or log loss.",
+    "train_count": 777,
+    "val_count": 355,
+    "correction": {
+      "pace": -0.012363423213894215,
+      "advantage": 0.028637935935977812,
+      "contrast": 0.06265523000588899,
+      "rho": 0.01618650671136289
+    },
+    "diagnostics": {
+      "brier": 0.61216,
+      "log_loss": 1.02017,
+      "ece": 0.0228,
+      "baseline_brier": 0.64855,
+      "baseline_log_loss": 1.07151,
+      "log_loss_delta_ci": [
+        -0.006496,
+        0.010471
+      ],
+      "raw_brier": 0.61053,
+      "raw_log_loss": 1.01806,
+      "sample_count": 285,
+      "calibrated": false,
+      "status": "uncalibrated"
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "model_version": "class-poisson-v3",
+  "simulation_period": {
+    "from": "2023-02-21T18:30:00+00:00",
+    "to": "2026-12-07T17:30:00+00:00",
+    "step_days": 7
+  },
+  "summary": {
+    "total_tickets_simulated": 1247,
+    "total_legs_simulated": 6625,
+    "overall_leg_win_rate": 0.9266,
+    "overall_leg_no_loss_rate": 0.9275,
+    "leg_ci_95": [
+      0.9201,
+      0.9327
+    ]
+  },
+  "ticket_size_performance": {
+    "3_legs": {
+      "ticket_count": 420,
+      "win_rate": 0.7929,
+      "mean_independence_prob": 0.7766,
+      "independence_gap": 0.0163,
+      "ci_95": [
+        0.7515,
+        0.8289
+      ]
+    },
+    "5_legs": {
+      "ticket_count": 417,
+      "win_rate": 0.6906,
+      "mean_independence_prob": 0.6548,
+      "independence_gap": 0.0358,
+      "ci_95": [
+        0.6447,
+        0.7331
+      ]
+    },
+    "8_legs": {
+      "ticket_count": 410,
+      "win_rate": 0.5317,
+      "mean_independence_prob": 0.5033,
+      "independence_gap": 0.0284,
+      "ci_95": [
+        0.4833,
+        0.5795
+      ]
+    }
+  },
+  "probability_buckets": {
+    "[0.45, 0.55)": {
+      "count": 0,
+      "observed_win_rate": null
+    },
+    "[0.55, 0.65)": {
+      "count": 0,
+      "observed_win_rate": null
+    },
+    "[0.65, 0.75)": {
+      "count": 0,
+      "observed_win_rate": null
+    },
+    "[0.75, 0.95)": {
+      "count": 6625,
+      "won": 6139,
+      "pushed": 6,
+      "mean_predicted": 0.9184,
+      "observed_win_rate": 0.9266,
+      "calibration_error": 0.0082,
+      "ci_95": [
+        0.9201,
+        0.9327
+      ]
+    }
+  },
+  "warning": "Superseded replay. Counts repeated selections and tickets. Its intervals do not account for overlap."
+}

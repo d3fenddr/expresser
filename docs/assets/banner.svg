@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" role="img" aria-labelledby="title">
+  <title id="title">Expresser | Football analytics</title>
+  <defs>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="13" cy="13" r="1.5" fill="#304555"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="240" rx="20"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="240" fill="#0c151e"/>
+    <rect x="610" width="590" height="240" fill="url(#dots)"/>
+    <g transform="translate(770 120) rotate(-16)" stroke="#345467" stroke-width="2" fill="none">
+      <rect x="-40" y="-174" width="460" height="348" rx="5"/>
+      <path d="M190 -174V174M420 -96H344V96H420M420 -40H390V40H420"/>
+      <circle cx="190" r="47"/><circle cx="190" r="4" fill="#345467"/>
+      <path d="M-30 58L67 -19 144 41 260 -31 356 16" stroke="#56e4b2" stroke-width="4"/>
+      <g fill="#56e4b2" stroke="#0c151e" stroke-width="5">
+        <circle cx="-30" cy="58" r="10"/><circle cx="67" cy="-19" r="10"/>
+        <circle cx="144" cy="41" r="10"/><circle cx="260" cy="-31" r="10"/>
+        <circle cx="356" cy="16" r="13" fill="#88bfff"/>
+      </g>
+    </g>
+    <g transform="translate(70 72) scale(2.7)">
+      <path fill="#56e4b2" d="M9 4h29l-5 7H4zm-3 12h18l-5 7H1zm-2 12h29l-5 7H0z"/>
+      <circle cx="31" cy="19.5" r="4" fill="#88bfff"/>
+    </g>
+    <g font-family="Arial, sans-serif">
+      <text x="205" y="132" font-size="84" font-weight="700" letter-spacing="-4" fill="#f2f6ff">Expresser</text>
+      <text x="211" y="175" font-size="19" letter-spacing="5" font-weight="600" fill="#56e4b2">FOOTBALL ANALYTICS</text>
+    </g>
+  </g>
+</svg>
