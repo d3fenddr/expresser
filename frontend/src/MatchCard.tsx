@@ -47,14 +47,21 @@ export function score(f: Fixture) {
   return f.home_goals != null && f.away_goals != null ? f.home_goals + ' : ' + f.away_goals : null
 }
 export const CrestIds = createContext<{ crests: Record<string, string>; dark: boolean }>({ crests: {}, dark: false })
-// Private builds may opt in to locally licensed PNG files. Never fetch badges from third-party CDNs.
+const darkCrests = import.meta.env.VITE_LOCAL_CRESTS === 'true'
+  ? import.meta.glob<string>('./crests-dark/*.png', { eager: true, query: '?url', import: 'default' })
+  : {}
+
 export function Crest({ name = '', size = 20 }: { name?: string; size?: number }) {
-  const { crests } = useContext(CrestIds)
-  const id = crests[name]?.replace(':', '/')
+  const { crests, dark } = useContext(CrestIds)
+  const id = crests[name]?.replace(/^espn:/, '').replace(':', '/')
   const [failed, setFailed] = useState('')
-  if (id && failed !== id && /^(?:(?:scores|espn)\/)?[0-9]{1,16}$/.test(id)) {
-    return <img className="crest" src={'/crests/' + id + '.png'} width={size} height={size} alt=""
-      loading="lazy" onError={() => setFailed(id)} />
+  const normal = '/crests/' + id + '.png'
+  if (id && failed !== normal && /^(?:scores\/)?[0-9]{1,16}$/.test(id)) {
+    const alt = dark && darkCrests['./crests-dark/' + id + '.png']
+    const src = alt && failed !== alt ? alt : normal
+    return <img className="crest" src={src} width={size} height={size} alt=""
+      style={dark && id === 'scores/13803' ? { filter: 'brightness(0) invert(1)' } : undefined}
+      loading="lazy" onError={() => setFailed(src)} />
   }
   const code = clubName(name)
   let hash = 0
