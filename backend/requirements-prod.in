@@ -1,0 +1,12 @@
+# Runtime and offline evaluation, on Python 3.13.
+alembic==1.20.1
+fastapi==0.162.1
+httpx==0.28.1
+numpy==2.5.4
+psycopg[binary]==3.3.8
+pydantic==2.14.3
+scikit-learn==1.9.1
+scipy==1.18.1
+sqlalchemy==2.1.8
+tzdata==2026.6
+uvicorn==0.54.0
