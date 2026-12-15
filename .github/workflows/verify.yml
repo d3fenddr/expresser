@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # The pinned Chromium installer supports the Ubuntu 24.04 system libraries.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       PYTHONPATH: backend
