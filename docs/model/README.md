@@ -6,6 +6,8 @@
 
 [Phase 2 probability research](phase2-experiment-report.md) · [Promotion decision and shadow workflow](phase2-promotion-decision.md)
 
+[Phase 3 adaptive engine](phase3-adaptive-engine.md) · [Prospective study](phase3-prospective-protocol.md) · [Experiment report](phase3-experiment-report.md)
+
 **Decision** · Retain `class-poisson-v3` with its current parameters. No alternative cleared the development rule. No additional league correction earned activation. A report from an already inspected period cannot certify an improvement on future matches.
 
 ## Chronology
