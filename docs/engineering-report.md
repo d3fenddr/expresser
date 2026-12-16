@@ -2,6 +2,8 @@
 
 [Model evaluation](model/README.md) · [Data inventory](SOURCES.md) · [Deployment guide](deployment.md) · [Continuous integration](../.github/workflows/verify.yml)
 
+[Phase 4 engineering and release record](phase4-completion.md)
+
 ## Release decision
 
 Keep the results-only `class-poisson-v3` model. On the 2,967 eligible matches of the July–13 December 2026 reconstruction it achieved log loss 1.037880 [1.025186, 1.050619], Brier 0.623982 and pooled ECE 0.008467. The league-only v2 baseline had log loss 1.041210 and Brier 0.626419. The existing and retained v3 parameter sets are identical. Statistical gains over the incumbent remain unproven.

@@ -10,6 +10,8 @@ The [earlier QA restore](model/inventory.json) used for the screenshots and cali
 
 ## Sources and rights
 
+The private prospective collector has separate provider mappings and reviewed evidence requirements. Its expansion is documented in the [Phase 4 source review](phase4-completion.md#source-review).
+
 The application lists configured capabilities and locally observed checks. Historical success does not guarantee current availability. There is no bundled private fixture feed, bookmaker archive or club artwork.
 
 | Source | Role | Operational limit |

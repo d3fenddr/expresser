@@ -64,7 +64,9 @@ SELECT count(*) FROM forecast_observations;
 SELECT count(*) FROM model_versions;
 ```
 
-The tested head is `af302f886e11`. Restore all tables together to retain aliases, forecast observations, ticket revisions and model records. Strengths are replayed from prior results as needed. No external model binary is required. The benchmark is an aggregate bundled with the code. Re-evaluate league corrections only against permitted history. For recovery keep the source intact, restore the last verified backup into a fresh database and repoint the previous compatible app image. The horizon migration protects newer forecasts from a downgrade that would conflict with the old ledger key.
+The tested head is `b5fc80a8c94d`. Restore all tables together to retain aliases, forecast observations, ticket revisions and model records. Strengths are replayed from prior results as needed. No external model binary is required. The benchmark is an aggregate bundled with the code. Re-evaluate league corrections only against permitted history. For recovery keep the source intact, restore the last verified backup into a fresh database and repoint the previous compatible app image. The horizon migration protects newer forecasts from a downgrade that would conflict with the old ledger key.
+
+Use the [prospective collector guide](phase4-operations.md) to operate and restore the separate private research SQLite files. [Cloudflare Pages](cloudflare-pages.md) serves the standalone synthetic frontend.
 
 ## Scheduled work
 
