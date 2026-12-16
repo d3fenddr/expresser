@@ -17,7 +17,14 @@ from ..db import (
     TeamAlias,
     utcnow,
 )
-from .research_store import PREMATCH_KINDS, exact_history, instant, record, utc
+from .research_store import (
+    OBSERVATION_KINDS,
+    PREMATCH_KINDS,
+    exact_history,
+    instant,
+    record,
+    utc,
+)
 from .statsbomb_research import SOURCE, provider_key
 
 APP_COMPETITIONS = {2: "en.1", 7: "fr.1", 9: "de.1", 11: "es.1"}
@@ -70,7 +77,7 @@ def capture_receipt(db, receipt, now=None):
     """The receipt clock is set at capture. Files with old source clocks do not acquire old receipts."""
     now = now or utcnow()
     kind = receipt["kind"]
-    if kind not in PREMATCH_KINDS | {"match_result", "match_events", "weather_realized"}:
+    if kind not in OBSERVATION_KINDS:
         raise ValueError("unsupported prospective receipt kind")
     provider = _identifier(receipt["fixture"]["provider"], 40)
     if provider == SOURCE:
@@ -90,6 +97,15 @@ def capture_receipt(db, receipt, now=None):
         raise ValueError("prospective fixture identity changed")
     payload = receipt["payload"]
     effective = receipt.get("effective_at")
+    if kind == "regulation_result":
+        scheduled = instant(payload["scheduled_kickoff_utc"])
+        date.fromisoformat(payload["match_date"])
+        if payload.get("regulation_score") is not True or scheduled >= now or effective is not None:
+            raise ValueError("schedule-only result requires a passed scheduled time and no claimed actual event time")
+    if kind == "match_start":
+        effective = instant(effective)
+        if instant(payload["actual_kickoff_utc"]) != effective or effective >= now:
+            raise ValueError("match start must have a verified time before receipt")
     if kind == "match_result":
         kickoff = instant(payload["actual_kickoff_utc"])
         date.fromisoformat(payload["match_date"])

@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from ..db import ResearchObservation
 
-PREMATCH_KINDS = {"schedule", "lineup", "availability", "weather_forecast", "market"}
+PREMATCH_KINDS = {"schedule", "lineup", "availability", "weather_forecast", "market", "market_totals"}
+OBSERVATION_KINDS = PREMATCH_KINDS | {"match_result", "match_events", "weather_realized", "regulation_result", "match_start"}
 
 
 def canonical_json(value):
@@ -49,6 +50,15 @@ def validate_payload(kind, payload):
         raise TypeError("observation payload must be an object")
     if kind == "market" and not payload.get("withdrawn"):
         prices_1x2(payload.get("prices"))
+    if kind == "market_totals" and not payload.get("withdrawn"):
+        prices = payload.get("prices")
+        if not isinstance(prices, dict) or not prices or set(prices) - {"0.5", "1.5", "2.5", "3.5", "4.5"}:
+            raise ValueError("invalid totals lines")
+        for pair in prices.values():
+            if not isinstance(pair, dict) or set(pair) != {"over", "under"} or any(
+                type(p) not in (int, float) or not math.isfinite(p) or not 1 < p <= 1000 for p in pair.values()
+            ):
+                raise ValueError("missing or invalid two-way totals prices")
     if kind == "lineup" and not payload.get("withdrawn"):
         players = payload.get("players")
         if (payload.get("status") not in {"predicted", "confirmed"} or not isinstance(players, list)
@@ -65,7 +75,7 @@ def validate_payload(kind, payload):
             value = payload.get(name)
             if value is not None and (type(value) not in {int, float} or not low <= value <= high):
                 raise ValueError(f"invalid weather forecast reading: {name}")
-    if kind == "match_result":
+    if kind in {"match_result", "regulation_result"}:
         score = payload.get("score")
         if not isinstance(score, list) or len(score) != 2 or any(type(goal) is not int or goal < 0 for goal in score):
             raise ValueError("result requires two nonnegative goal counts")
@@ -86,7 +96,7 @@ def record(db, fixture, kind, *, source, source_id, version, license_class, qual
             raise ValueError("a scheduled kickoff must identify pre-match evidence")
         if kind == "weather_forecast" and (issued_at is None or issued_at >= effective_at):
             raise ValueError("weather forecast requires an issue and a later valid time")
-    elif kind not in {"match_result", "match_events", "weather_realized"}:
+    elif kind not in OBSERVATION_KINDS:
         raise ValueError(f"unsupported research evidence kind: {kind}")
     validate_payload(kind, payload)
     digest_input = [
