@@ -134,6 +134,49 @@ class OddsSnapshot(Base):
     __table_args__ = (Index("ix_odds_fixture_observed", "fixture_id", "observed_at"),)
 
 
+class ResearchFixture(Base):
+    """An archive fixture identity, optionally linked to a verified application fixture."""
+
+    __tablename__ = "research_fixtures"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40))
+    source_id: Mapped[str] = mapped_column(String(120))
+    competition_key: Mapped[str] = mapped_column(String(120))
+    season_key: Mapped[str] = mapped_column(String(120))
+    home_key: Mapped[str] = mapped_column(String(120))
+    away_key: Mapped[str] = mapped_column(String(120))
+    canonical_fixture_id: Mapped[int | None] = mapped_column(ForeignKey("fixtures.id"))
+    __table_args__ = (
+        UniqueConstraint("provider", "source_id"),
+        Index("ix_research_fixture_season", "competition_key", "season_key"),
+    )
+
+
+class ResearchObservation(Base):
+    """Append-only evidence with distinct source and local clocks."""
+
+    __tablename__ = "research_observations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fixture_id: Mapped[int] = mapped_column(ForeignKey("research_fixtures.id"))
+    kind: Mapped[str] = mapped_column(String(32))
+    source: Mapped[str] = mapped_column(String(40))
+    source_id: Mapped[str] = mapped_column(String(120))
+    digest: Mapped[str] = mapped_column(String(64))
+    version: Mapped[str] = mapped_column(String(80))
+    license_class: Mapped[str] = mapped_column(String(40))
+    quality: Mapped[str] = mapped_column(String(32))
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    effective_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payload: Mapped[dict] = mapped_column(JSON)
+    __table_args__ = (
+        UniqueConstraint("fixture_id", "kind", "source", "source_id", "digest"),
+        Index("ix_research_observation_cutoff", "fixture_id", "kind", "observed_at"),
+    )
+
+
 class Coverage(Base):
     __tablename__ = "coverage_matrix"
     id: Mapped[int] = mapped_column(primary_key=True)
