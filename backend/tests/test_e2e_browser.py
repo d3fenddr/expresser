@@ -178,6 +178,8 @@ def test_browser_e2e_all_workflows():
         page.wait_for_selector("h2:has-text('Settings')", timeout=10000)
         page.wait_for_selector("label:has-text('Browser time zone')", timeout=8000)
         assert page.locator("label:has-text('Browser time zone')").is_visible()
+        status = page.get_by_role("region", name="Data & model status")
+        status.get_by_text("class-poisson-v3", exact=True).wait_for()
 
         # 7. Model Quality direct route
         page.goto(f"{BASE_URL}/#models")

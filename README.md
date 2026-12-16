@@ -14,6 +14,8 @@ Expresser turns historical football results into match probabilities. Explore th
 
 Browse fictional fixtures, explore match probabilities and team form, and build a sample accumulator. The demo runs in your browser and uses illustrative forecasts and performance figures. [Open the Expresser demo](https://expresser.pages.dev/)
 
+[Cloudflare Pages deployment and rollback](docs/cloudflare-pages.md)
+
 ## Explore the application
 
 | Upcoming matches | Match analysis |
@@ -52,6 +54,8 @@ The blend's small lead was inconclusive. Its paired 95% interval for the change 
 [All 17 models and evaluation protocol](docs/model/README.md) · [Machine-readable results](backend/app/benchmark.json) · [Accumulator evidence](docs/model/accumulators.json)
 
 The follow-up Penaltyblog tournament compared v3 with new candidates on identical 24-hour and 6-hour forecast cohorts. V3 remained the production model. The observation ledger now tracks five horizons for prospective validation. [Penaltyblog study](docs/model/engine-tournament.md)
+
+The registered adaptive study runs in a separate private collector. The application shows source freshness, active model and market mode in Settings. [Collector quick start](docs/phase4-operations.md) · [Phase 4 release record](docs/phase4-completion.md)
 
 ### From results to forecasts
 
@@ -119,6 +123,7 @@ See [data sources and first import](docs/SOURCES.md) for a historical example. W
 | Analysis | `GET /api/fixtures/{fixture_id}/analysis` |
 | Historical and prospective results | `GET /api/benchmark`, `GET /api/observations` |
 | Data coverage and updates | `GET /api/providers/coverage`, `POST /api/refresh` |
+| Active model and source freshness | `GET /api/model-status` |
 | Selection and review | `POST /api/tickets/generate`, `GET /api/tickets` |
 
 ### Tests
@@ -145,7 +150,7 @@ npm --prefix frontend run build
 | [scripts](scripts) | Windows launchers, aggregate reporting and CI setup |
 | [docs/model](docs/model) | Evaluation protocol and aggregate evidence |
 
-The production image serves the frontend and API from one origin. The [hosting guide](docs/deployment.md) covers HTTPS, single-owner access, private database migration, scheduled updates and GitHub deployment. There is no public demo.
+The production image serves the frontend and API from one authenticated origin. The [hosting guide](docs/deployment.md) covers HTTPS, single-owner access, private database migration, scheduled updates and GitHub deployment. Cloudflare Pages serves the [standalone synthetic demo](https://expresser.pages.dev/).
 
 ## Scope and rights
 

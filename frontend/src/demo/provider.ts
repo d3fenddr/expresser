@@ -70,6 +70,8 @@ export function demoRequest(url: string, init?: RequestInit): unknown {
   const today = dateInZone(timezone, new Date(now))
   switch (path) {
     case '/settings': return settings()
+    case '/model-status': return { active_model: demoVersion, market_mode: 'synthetic',
+      latest_coverage_check: null, prospective_candidate: 'unavailable' }
     case '/countries': return countries
     case '/competitions': {
       const first = today, last = shiftDay(today, 6), upcoming = true
