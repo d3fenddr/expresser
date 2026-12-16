@@ -14,6 +14,8 @@ Expresser turns historical football results into match probabilities. Explore th
 
 Browse fictional fixtures, explore match probabilities and team form, and build a sample accumulator. The demo runs in your browser and uses illustrative forecasts and performance figures. [Open the Expresser demo](https://expresser.pages.dev/)
 
+[Cloudflare Pages deployment and rollback](docs/cloudflare-pages.md)
+
 ## Explore the application
 
 | Upcoming matches | Match analysis |

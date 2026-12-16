@@ -20,6 +20,24 @@ Set the variables for production and any enabled preview deployments. The build 
 
 After deployment, open the generated Pages URL. Check the **Demo Mode** label, then open a match analysis and build an accumulator. Add the verified URL to the README’s Live Demo section.
 
+## Verify and roll back production
+
+A merge into `main` triggers the existing production build. Verify the Cloudflare Pages result for the exact `main` commit before testing the [production site](https://expresser.pages.dev/). Open Settings and check that **Data & model status** identifies illustrative probabilities. Check match analysis, the accumulator and performance on desktop and mobile. [Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+
+To recover the site immediately, open **Workers & Pages → expresser → Deployments**, find the last known-good **production** deployment, then select **⋯ → Rollback to this deployment** and verify the production URL again. Record the reverted revision before the next Git deployment. [Cloudflare Pages rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)
+
+To align Git with the rollback, use a new branch from `origin/main` and revert the release merge through a pull request. Set `$ReleaseMerge` to the merge SHA shown on the release PR.
+
+```powershell
+git fetch origin
+git switch -c codex/revert-expresser-release origin/main
+git revert -m 1 $ReleaseMerge
+git push -u origin codex/revert-expresser-release
+gh pr create --base main --fill
+```
+
+Merge the revert after its required checks pass and verify the resulting deployment. Pages releases and rollbacks have no access to the local research databases.
+
 ## Build and preview locally
 
 ```sh
