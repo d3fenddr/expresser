@@ -4,6 +4,8 @@
 
 [Phase 1 football data engine](data-engine-phase1.md) · [Phase 2 handoff](phase2-handoff.md)
 
+[Phase 2 probability research](phase2-experiment-report.md) · [Promotion decision and shadow workflow](phase2-promotion-decision.md)
+
 **Decision** · Retain `class-poisson-v3` with its current parameters. No alternative cleared the development rule. No additional league correction earned activation. A report from an already inspected period cannot certify an improvement on future matches.
 
 ## Chronology
