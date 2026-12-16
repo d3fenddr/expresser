@@ -80,6 +80,17 @@ const coverageLabels: Record<string, string> = {
   partial: 'Partial',
   unavailable: 'Unavailable',
 }
+type ModelStatus = {
+  active_model: string
+  market_mode: 'results_only' | 'eligible_quotes' | 'synthetic'
+  latest_coverage_check: string | null
+  prospective_candidate: 'research_only' | 'unavailable'
+}
+const marketLabels: Record<ModelStatus['market_mode'], string> = {
+  results_only: 'Results only',
+  eligible_quotes: 'Eligible quotes when available',
+  synthetic: 'Illustrative probabilities',
+}
 export function Settings({
   prefs,
   setPrefs,
@@ -98,10 +109,18 @@ export function Settings({
   const [draft, edit] = useState<Preferences>()
   const [coverage, setCoverage] = useState<RecordValue[]>([])
   const [usage, setUsage] = useState<RecordValue[]>([])
+  const [modelStatus, setModelStatus] = useState<ModelStatus | false>()
   const [saving, setSaving] = useState(false)
   const [id, setId] = useState('')
   const values = draft || prefs
   const [protectedSession, setProtectedSession] = useState(false)
+  useEffect(() => {
+    let active = true
+    api<ModelStatus>('/model-status')
+      .then((value) => { if (active) setModelStatus(value) })
+      .catch(() => { if (active) setModelStatus(false) })
+    return () => { active = false }
+  }, [providers])
   useEffect(() => {
     if (import.meta.env.VITE_DEMO_MODE === 'true') return
     fetch('/api/health')
@@ -199,6 +218,21 @@ export function Settings({
             </div>
             <p className="hint">Theme changes are saved on this device immediately.</p>
           </section>
+          <section className="card" aria-labelledby="model-status-heading">
+            <h3 id="model-status-heading">Data &amp; model status</h3>
+            {modelStatus ? <>
+              <div className="source-row"><strong>Active model</strong><span>{modelStatus.active_model}</span></div>
+              <div className="source-row"><strong>Market input</strong><span>{marketLabels[modelStatus.market_mode]}</span></div>
+              {modelStatus.market_mode === 'synthetic' ? (
+                <p className="hint">Fixtures, results and performance figures are illustrative.</p>
+              ) : <>
+                <div className="source-row"><strong>Latest coverage check</strong>
+                  <span>{modelStatus.latest_coverage_check ? utc(modelStatus.latest_coverage_check, prefs?.timezone) : 'Unavailable'}</span>
+                </div>
+                <p className="hint">Actual start times and event statistics depend on source coverage. The prospective candidate runs in private research.</p>
+              </>}
+            </> : <p className="hint">{modelStatus === false ? 'Model status unavailable.' : 'Loading model status…'}</p>}
+          </section>
         </div>
         {import.meta.env.VITE_DEMO_MODE === 'true' ? (
           <section className="card">
@@ -277,7 +311,7 @@ export function Settings({
                         <th>Competition</th>
                         <th>Season</th>
                         <th>Source</th>
-                        <th>Exact kickoff</th>
+                        <th>Timed schedule</th>
                         <th>Status</th>
                         <th>Checked</th>
                       </tr>

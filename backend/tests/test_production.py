@@ -69,7 +69,7 @@ def test_guarded_routes_cookie_and_sign_out(server):
     with TestClient(server, base_url=ORIGIN) as client:
         assert client.get("/api/health").headers["X-Authentication"] == "required"
         assert client.get("/").url.path == "/auth/login"
-        for path in ("/api/fixtures", "/api/refresh/state", "/openapi.json", "/docs", "/assets/data.json"):
+        for path in ("/api/fixtures", "/api/model-status", "/api/refresh/state", "/openapi.json", "/docs", "/assets/data.json"):
             assert client.get(path).status_code == 401
         assert client.post("/api/refresh", headers={"Origin": ORIGIN}).status_code == 401
         assert login(client, "wrong").status_code == 401
@@ -86,7 +86,8 @@ def test_guarded_routes_cookie_and_sign_out(server):
         assert "strict-transport-security" in home.headers
         assert "access-control-allow-origin" not in home.headers
         for headers in ({}, {"Origin": "https://attacker.example"}):
-            assert client.post("/api/refresh", headers=headers).status_code == 403
+            rejected = client.post("/api/refresh", headers=headers)
+            assert rejected.status_code == 403 and "no-store" in rejected.headers["cache-control"]
             assert client.post("/auth/logout", headers=headers).status_code == 403
         assert client.post("/api/refresh", headers={"Origin": ORIGIN}).json()["started"]
         stolen = home.request.headers["cookie"]
@@ -114,7 +115,8 @@ def test_origin_and_transport(server):
     with TestClient(server, base_url="http://football.example") as client:
         assert client.get("/api/health").status_code == 200
         assert client.get("/", headers={"X-Forwarded-Proto": "https"}).status_code == 400
-        assert client.get("https://elsewhere.example/").status_code == 400
+        rejected = client.get("https://elsewhere.example/")
+        assert rejected.status_code == 400 and rejected.headers["x-content-type-options"] == "nosniff"
 
 
 def test_loopback_compose(monkeypatch, server):

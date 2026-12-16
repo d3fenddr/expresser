@@ -162,6 +162,8 @@ def test_demo_without_backend(demo_url):
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         nav.get_by_role("button", name="Settings").click()
+        if os.getenv("EXPRESSER_TEST_DEMO_DIST"):
+            expect(page.get_by_role("region", name="Data & model status")).to_contain_text("Illustrative probabilities")
         page.get_by_label("Browser time zone or chosen region").fill("Asia/Baku")
         page.get_by_role("button", name="Save", exact=True).click()
         expect(page.get_by_text("Settings saved")).to_be_visible()

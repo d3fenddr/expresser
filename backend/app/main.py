@@ -799,6 +799,16 @@ def providers(db: Session = Depends(session)):
     ]}
 
 
+@app.get("/api/model-status")
+def model_status(db: Session = Depends(session)):
+    return {
+        "active_model": VERSION,
+        "market_mode": "results_only" if os.getenv("EXPRESSER_RESULTS_ONLY") == "1" else "eligible_quotes",
+        "latest_coverage_check": db.scalar(select(func.max(Coverage.checked_at))),
+        "prospective_candidate": "research_only",
+    }
+
+
 @app.get("/api/providers/coverage")
 def provider_coverage(db: Session = Depends(session)):
     rows = db.scalars(select(Coverage)).all()

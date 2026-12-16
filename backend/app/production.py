@@ -122,9 +122,9 @@ def create_app(api: FastAPI, assets: Path) -> FastAPI:
             response = await call_next(request)
             response.headers["X-Authentication"] = "required"
         elif request.headers.get("host") != access.host or scheme != ("https" if access.secure else "http"):
-            return JSONResponse({"detail": "Unexpected host or transport."}, 400)
+            response = JSONResponse({"detail": "Unexpected host or transport."}, 400)
         elif request.method not in {"GET", "HEAD"} and request.headers.get("origin") != access.origin:
-            return JSONResponse({"detail": "A same-origin request is required."}, 403)
+            response = JSONResponse({"detail": "A same-origin request is required."}, 403)
         elif path != "/auth/login" and not access.valid(request):
             response = (RedirectResponse("/auth/login", 303) if path == "/"
                         else JSONResponse({"detail": "Sign in to Expresser."}, 401))
