@@ -2,12 +2,14 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from app.analytics import phase3_study
 from app.analytics.phase3_collect import open_store
 from app.analytics.phase4_evidence import EligibleEvidence, ingest
 from app.analytics.phase4_market import shin
+from app.analytics.phase4_operator import _optional_config, run
 from app.analytics.phase4_storage import (
     FILES,
     Busy,
@@ -156,3 +158,18 @@ def test_shin_is_fair_for_two_and_three_way_markets():
     assert shin(two) == pytest.approx([expected, 1 - expected])
     three = shin([1.75, 3.6, 4.2])
     assert sum(three) == pytest.approx(1) and three[0] > three[1] > three[2] > 0
+
+
+def test_bad_optional_config_is_reported_and_missing_ledger_is_never_created(tmp_path, monkeypatch):
+    malformed = tmp_path / "odds.json"
+    malformed.write_text("[", encoding="utf-8")
+    status = {}
+    assert _optional_config(malformed, "odds", status) is None
+    assert status == {"odds": {"status": "invalid_configuration"}}
+    monkeypatch.setattr(phase3_study, "read_study", lambda _: STUDY)
+    monkeypatch.setattr("app.analytics.phase4_operator.load_shadow_model", lambda _: MODEL)
+    args = SimpleNamespace(state=tmp_path, action="cycle", database=malformed,
+                           ledger=tmp_path / "missing-forecasts.sqlite", study=None, model=None)
+    with pytest.raises(ValueError, match="existing Phase 3 live store and forecast ledger"):
+        run(args)
+    assert not args.ledger.exists()

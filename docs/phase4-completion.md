@@ -40,7 +40,7 @@ The women's top division remains the only rich-data candidate domain. The curren
 
 The Windows user task completed a scheduled run with exit code 0. Its 15-minute trigger, private status, error inspection, safe stop and rollback are documented in [operator instructions](phase4-operations.md). The SQLite backup restored into a separate directory with matching hashes and passing integrity checks. The owner PostgreSQL data store is separate.
 
-Local verification passed 232 backend tests and 13 frontend tests, including Chromium workflows for the compiled static demo and the authenticated app on disposable PostgreSQL. Alembic found no schema drift at `b5fc80a8c94d`. The production and demo builds, TypeScript checks and the npm and pip audits passed. The dependency audit prompted an update to the patched Vite 7.3.8 release.
+Local verification passed 233 backend tests and 13 frontend tests, including Chromium workflows for the compiled static demo and the authenticated app on disposable PostgreSQL. Alembic found no schema drift at `b5fc80a8c94d`. The production and demo builds, TypeScript checks and the npm and pip audits passed. The dependency audit prompted an update to the patched Vite 7.3.8 release.
 
 The [public Pages demo](https://expresser.pages.dev/) returned HTTP 200 and passed the independent static browser workflow. The preview build kept its network-blocking policy and bundled only synthetic fixtures. The release is prepared for review while the Pages production branch remains pointed at `main`. [Pages deployment configuration](cloudflare-pages.md)
 

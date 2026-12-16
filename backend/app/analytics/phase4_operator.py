@@ -40,6 +40,17 @@ def _stored_json(path):
     return json.loads(path.read_bytes()) if path.is_file() else None
 
 
+def _optional_config(path, label, cycle_info):
+    try:
+        settings = _stored_json(path)
+        if settings is not None and not isinstance(settings, dict):
+            raise ValueError("expected a configuration object")
+        return settings
+    except (OSError, ValueError):
+        cycle_info[label] = {"status": "invalid_configuration"}
+        return None
+
+
 def _short_settlement(report):
     return {key: value for key, value in report.items() if key not in ("primary", "by_horizon", "cohorts", "market")} | {
         "market": {key: value for key, value in report["market"].items()
@@ -192,21 +203,24 @@ def run(args):
         model = load_shadow_model(args.model)
         if model["artifact_id"] != study["model"]:
             raise ValueError("model does not belong to the registered study")
-        if not args.database.is_file():
-            raise ValueError("use the existing Phase 3 live store")
+        if not args.database.is_file() or not args.ledger.is_file():
+            raise ValueError("use the existing Phase 3 live store and forecast ledger")
         engine = phase3_collect.open_store(args.database) if args.action == "cycle" else _read_engine(args.database)
         codes = tuple(dict.fromkeys(args.league or DEFAULT_LEAGUES))
         cycle_info = {}
         if args.action == "cycle":
+            odds = _optional_config(args.odds_links, "odds", cycle_info)
             with httpx.Client(timeout=15, follow_redirects=False,
                               headers={"User-Agent": phase3_collect.USER_AGENT}) as client:
-                cycle_info = fetch_sources(engine, client, codes, args.season or season_at(utcnow()),
-                                           _stored_json(args.odds_links))
-            if args.inbox.is_dir() and args.grants.is_file():
-                cycle_info["reviewed_inbox"] = ingest(engine, args.inbox, _stored_json(args.grants))
+                cycle_info.update(fetch_sources(engine, client, codes, args.season or season_at(utcnow()), odds))
+            if args.inbox.is_dir():
+                grants = _optional_config(args.grants, "reviewed_inbox", cycle_info)
+                if grants:
+                    cycle_info["reviewed_inbox"] = ingest(engine, args.inbox, grants)
         when = utcnow().astimezone(UTC)
         coverage_only = tuple(item.key for item in CATALOG.values() if not item.study)
-        with Session(engine) as db, closing(sqlite3.connect(args.ledger, timeout=10)) as ledger, ledger:
+        ledger_uri = args.ledger.resolve().as_uri() + "?mode=rw"
+        with Session(engine) as db, closing(sqlite3.connect(ledger_uri, uri=True, timeout=10)) as ledger, ledger:
             ledger.execute("BEGIN IMMEDIATE")
             if args.action == "cycle":
                 cycle_info["issued"] = phase3_study.capture(
