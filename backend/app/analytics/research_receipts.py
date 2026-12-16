@@ -1,5 +1,6 @@
 """Capture prospective evidence and audit exact, read-only application links."""
 
+import math
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import date
@@ -16,7 +17,7 @@ from ..db import (
     TeamAlias,
     utcnow,
 )
-from .research_store import PREMATCH_KINDS, instant, record, utc
+from .research_store import PREMATCH_KINDS, exact_history, instant, record, utc
 from .statsbomb_research import SOURCE, provider_key
 
 APP_COMPETITIONS = {2: "en.1", 7: "fr.1", 9: "de.1", 11: "es.1"}
@@ -28,11 +29,48 @@ def _identifier(value, limit):
     return value
 
 
+def _verified_event_summary(db, fixture, payload, effective, now):
+    results = db.scalars(select(ResearchObservation).filter_by(fixture_id=fixture.id, kind="match_result")
+                         .order_by(ResearchObservation.observed_at.desc(), ResearchObservation.id.desc()))
+    result = next((row for row in results if exact_history(row, now)), None)
+    if (result is None or result.payload.get("regulation_score") is not True
+            or payload.get("result_score") != result.payload["score"]
+            or payload.get("result_match_date") != result.payload["match_date"]
+            or payload.get("extra_time_or_shootout") is not False
+            or utc(result.effective_at) != effective):
+        raise ValueError("event totals need the verified regulation result and final effective time")
+    teams = payload["teams"]
+    if set(teams) != {fixture.home_key, fixture.away_key}:
+        raise ValueError("event totals require both fixture team identities")
+    if type(payload.get("event_count")) is not int or payload["event_count"] <= 0:
+        raise ValueError("event summary requires a positive event count")
+    for numbers in teams.values():
+        for key in ("shots", "on_target", "pressures", "passes"):
+            if type(numbers[key]) is not int or numbers[key] < 0:
+                raise ValueError("invalid normalized event count")
+        for key in ("xg", "non_penalty_xg", "open_play_xg", "set_piece_xg"):
+            if type(numbers[key]) not in (float, int) or not math.isfinite(numbers[key]) or not 0 <= numbers[key] <= numbers["shots"]:
+                raise ValueError("invalid normalized xG")
+        if numbers["on_target"] > numbers["shots"] or any(numbers[key] > numbers["xg"] for key in
+                                                            ("non_penalty_xg", "open_play_xg", "set_piece_xg")):
+            raise ValueError("event components exceed their total")
+        for name in ("formation", "starters", "player_minutes"):
+            if name not in numbers:
+                raise ValueError("provide explicit missing lineup information")
+        if numbers["starters"] is not None and (not isinstance(numbers["starters"], dict) or len(numbers["starters"]) != 11):
+            raise ValueError("invalid event starting lineup")
+        minutes = numbers["player_minutes"]
+        if minutes is not None and (not isinstance(minutes, dict) or any(
+            type(value) is not int or not 0 <= value <= 90 for value in minutes.values()
+        )):
+            raise ValueError("invalid normalized minutes")
+
+
 def capture_receipt(db, receipt, now=None):
     """The receipt clock is set at capture. Files with old source clocks do not acquire old receipts."""
     now = now or utcnow()
     kind = receipt["kind"]
-    if kind not in PREMATCH_KINDS | {"match_result", "weather_realized"}:
+    if kind not in PREMATCH_KINDS | {"match_result", "match_events", "weather_realized"}:
         raise ValueError("unsupported prospective receipt kind")
     provider = _identifier(receipt["fixture"]["provider"], 40)
     if provider == SOURCE:
@@ -60,6 +98,9 @@ def capture_receipt(db, receipt, now=None):
         effective = instant(effective)
         if not kickoff < effective <= now:
             raise ValueError("result requires a final time after kick-off and before receipt")
+    if kind == "match_events":
+        effective = instant(effective)
+        _verified_event_summary(db, fixture, payload, effective, now)
     source = _identifier(receipt["source"], 40)
     record_id = _identifier(receipt["source_id"], 120)
     if kind == "lineup" and record_id not in (fixture.home_key, fixture.away_key):
