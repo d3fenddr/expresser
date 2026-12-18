@@ -28,12 +28,17 @@ const statuses: Record<string, string> = {
   postponed: 'Postponed',
   cancelled: 'Cancelled',
   abandoned: 'Abandoned',
+  suspended: 'Suspended',
   live: 'Live',
   in_progress: 'Live',
 }
 export function statusName(f: Fixture) {
+  if (f.data_status === 'conflict') return 'Result disputed'
+  if (f.status === 'live' && f.result_detail?.period === 'half_time' && f.data_status !== 'stale') return 'Half-time'
+  if (f.status === 'final' && f.result_detail?.period === 'penalties') return 'Finished on penalties'
+  if (f.status === 'final' && f.result_detail?.period === 'extra_time') return 'After extra time'
   if ((f.status === 'live' || f.status === 'in_progress') && f.data_status === 'stale') return 'Last reported'
-  if (f.status === 'scheduled' && f.kickoff_utc && Date.parse(f.kickoff_utc) < Date.now()) return 'Awaiting result'
+  if (f.result_pending ?? (f.status === 'scheduled' && !!f.kickoff_utc && Date.parse(f.kickoff_utc) < Date.now())) return 'Result pending'
   return statuses[f.status || ''] || 'Unknown status'
 }
 export function canAdd(f: Fixture) {
@@ -45,6 +50,7 @@ export function canAdd(f: Fixture) {
   )
 }
 export function score(f: Fixture) {
+  if (f.result_detail?.display_score) return f.result_detail.display_score.join(' : ')
   return f.home_goals != null && f.away_goals != null ? f.home_goals + ' : ' + f.away_goals : null
 }
 export const CrestIds = createContext<{ crests: Record<string, string>; dark: boolean }>({ crests: {}, dark: false })
@@ -83,9 +89,17 @@ export type MatchActions = { openFixture: (id: number) => void }
 export const decimalOdd = (value: number) =>
   new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 
+const marketStates: Record<string, string> = {
+  disabled: 'Market data disabled', closed: 'Pre-match prices closed', not_covered: 'Market not covered by this feed',
+  stale: 'Odds stale', not_yet_available: 'Odds not yet available', provider_unavailable: 'Odds provider unavailable',
+}
+
 function MatchOdds({ fixture }: { fixture: Fixture }) {
   const odds = fixture.odds
-  if (!odds) return <small className="odds-absent">No odds</small>
+  if (!odds) return <small className="odds-absent">{marketStates[fixture.odds_status ?? ''] ?? 'Market data unavailable'}</small>
+  if (!['P1', 'X', 'P2'].some(key => odds.prices[key])) {
+    return <small className="odds-absent" title={`${odds.provider} · ${odds.source}`}>Other bookmaker markets available</small>
+  }
   return (
     <span className="match-odds" title={odds ? odds.provider + ' · ' + odds.source : 'Odds unavailable'}>
       {(
@@ -157,7 +171,7 @@ export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture 
             {score(f)}
             {f.status === 'live' && <small>{statusName(f)}</small>}
           </strong>
-        ) : f.status !== 'scheduled' || statusName(f) === 'Awaiting result' ? (
+        ) : f.status !== 'scheduled' || statusName(f) === 'Result pending' ? (
           <small>{statusName(f)}</small>
         ) : (
           <MatchOdds fixture={f} />

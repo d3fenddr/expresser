@@ -388,7 +388,7 @@ export default function App() {
           )}
           {page === 'analysis' && (
             <Analysis
-              key={selectedFixture}
+              key={selectedFixture + ':' + version}
               fixtureId={selectedFixture}
               timezone={timezone}
               fromTicket={analysisParent === 'tickets'} onBack={() => navigate(analysisParent)}

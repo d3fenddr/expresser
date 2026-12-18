@@ -61,12 +61,22 @@ def _validated(records, competition, provider, counts):
             for field in ("actual_kickoff_utc", "published_at", "source_updated_at", "observed_at"):
                 if row.get(field) is not None and _parse_utc(row[field]) is None:
                     raise ValueError("unqualified timestamp")
-            if row["status"] not in {"scheduled", "live", "final", "postponed", "cancelled", "abandoned", "unknown"}:
+            if row["status"] not in {"scheduled", "live", "final", "postponed", "cancelled", "abandoned", "suspended", "unknown"}:
                 raise ValueError("invalid status")
+            detail = row.get("result_detail") or {}
+            for field in ("stage", "stage_group"):
+                if row.get(field) is not None and (not isinstance(row[field], str) or not 0 < len(row[field]) <= 40):
+                    raise ValueError("invalid stage context")
+            for field in ("display_score", "penalties"):
+                if field in detail and (not isinstance(detail[field], list) or len(detail[field]) != 2 or
+                                        any(type(n) is not int or not 0 <= n < 100 for n in detail[field])):
+                    raise ValueError("invalid result detail")
+            if (row.get("home_goals") is None) != (row.get("away_goals") is None):
+                raise ValueError("incomplete score")
             for score in (row.get("home_goals"), row.get("away_goals")):
                 if score is not None and (type(score) is not int or not 0 <= score < 100):
                     raise ValueError("invalid score")
-                if row["status"] == "final" and score is None:
+                if row["status"] == "final" and score is None and detail.get("period") not in {"extra_time", "penalties"}:
                     raise ValueError("incomplete final score")
         except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
             counts["conflicts"] += 1
@@ -327,9 +337,14 @@ def ingest_matches(db: Session, run: IngestionRun, competition: Competition,
                 counts["skipped"] += 1
                 continue
             if fixture.status == "final" and (fixture.home_goals, fixture.away_goals) != (hg, ag):
-                _quarantine(db, run, fixture, row, "final_score_changed", provider)
-                counts["conflicts"] += 1
-                continue
+                # Only a newer clock from the same canonical source can amend a final.
+                if (fixture.provider != provider or fixture.source_id != source_id or not updated
+                        or not fixture.source_updated_at or updated <= _utc(fixture.source_updated_at)
+                        or hg is None or ag is None):
+                    _quarantine(db, run, fixture, row, "final_score_changed", provider)
+                    counts["conflicts"] += 1
+                    continue
+                fixture.result_observed_at = now
             if fixture.provider != provider:
                 switch_source(db, fixture, provider, source_id)
             old_key = _event_key(home_id, away_id, fixture.kickoff_utc, fixture.match_date)
@@ -354,7 +369,11 @@ def ingest_matches(db: Session, run: IngestionRun, competition: Competition,
         fixture.match_date = match_date
         fixture.schedule_precision = "date_only" if date_only else "exact"
         fixture.original_kickoff = row.get("original_kickoff") or row.get("kickoff_utc") or row.get("match_date")
+        previous_detail = fixture.result_detail if fixture.status == status == "final" else None
         fixture.status, fixture.home_goals, fixture.away_goals = status, hg, ag
+        fixture.stage = row.get("stage") or fixture.stage
+        fixture.stage_group = row.get("stage_group") if row.get("stage") else fixture.stage_group
+        fixture.result_detail = row.get("result_detail") or previous_detail
         fixture.fetched_at = now
         fixture.data_state = "fresh"
         fixture.source_updated_at = updated or fixture.source_updated_at
@@ -400,7 +419,8 @@ def snapshot(db, run, fixture, row, *, conflict=None, provider=None):
     raw = row.get("raw") or row
     fingerprint = hashlib.sha256(json.dumps(raw, sort_keys=True, default=str).encode()).hexdigest()
     fields = ("competition_code", "home_id", "away_id", "kickoff_utc", "match_date", "actual_kickoff_utc",
-              "status", "home_goals", "away_goals", "published_at", "source_updated_at", "observed_at")
+              "status", "home_goals", "away_goals", "published_at", "source_updated_at", "observed_at",
+              "stage", "stage_group", "result_detail")
     observation = {k: row[k] for k in fields if row.get(k) is not None}
     if conflict:
         observation["conflict"] = conflict

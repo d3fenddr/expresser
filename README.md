@@ -30,6 +30,7 @@ These browser captures use the results-only mode on a private database. A fresh 
 
 - Browse fixtures by local date, competition and team. Date-only fixtures keep their unknown kickoff time. Use **Strong Favorites** to filter teams by predicted win probability.
 - Compare attack, defense, form, previous meetings and the joint distribution of goals. Inspect the sample sizes and source timestamps.
+- Inspect competition tables and odds coverage. Calculated standings indicate partial coverage and distinguish the match's own competition and stage. [Phase 5 data integrity](docs/phase5-completion.md)
 - Separate sporting estimates, normalized market prices and market-informed forecasts. Missing or stale prices are identified.
 - Build and revisit accumulators with one selection per match. Wins, pushes and losses are distinct. Joint estimates assume independence.
 - Inspect calibration, model comparisons, data coverage and subsequent outcomes of recorded pre-match forecasts.

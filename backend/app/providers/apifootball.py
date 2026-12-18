@@ -100,16 +100,25 @@ class ApiFootballProvider(PublicProvider):
                 raise ValueError("missing kickoff time zone")
             status_short = fixture.get("status", {}).get("short")
             status_map = {
-                "FT": "final",
+                "FT": "final", "AET": "final", "PEN": "final",
                 "1H": "live", "2H": "live", "HT": "live",
                 "NS": "scheduled",
                 "TBD": "scheduled",
-                "PST": "postponed", "SUSP": "postponed",
+                "PST": "postponed", "SUSP": "suspended", "INT": "suspended",
                 "CANC": "cancelled",
                 "ABD": "abandoned"
             }
             status = status_map.get(status_short, "unknown")
             date_only = status_short in {"TBD", "PST", "CANC", "SUSP"}
+            detail = {}
+            if status_short in {"AET", "PEN"}:
+                detail["period"] = "extra_time" if status_short == "AET" else "penalties"
+                detail["display_score"] = [goals.get(side) for side in ("home", "away")]
+                if any(type(n) is not int for n in detail["display_score"]):
+                    detail.pop("display_score")
+                goals = row.get("score", {}).get("fulltime") or {}
+            elif status_short == "HT":
+                detail["period"] = "half_time"
             hg = goals.get("home") if status in {"live", "final"} else None
             ag = goals.get("away") if status in {"live", "final"} else None
             return {
@@ -126,6 +135,7 @@ class ApiFootballProvider(PublicProvider):
                 "status": status,
                 "home_goals": hg,
                 "away_goals": ag,
+                "result_detail": detail or None,
                 "source_updated_at": None,
                 "raw": row
             }
