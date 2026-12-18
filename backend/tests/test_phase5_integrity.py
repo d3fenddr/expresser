@@ -94,6 +94,10 @@ def test_reconciliation_requires_exact_event_and_is_idempotent(db):
     db.add(proof)
     db.flush()
     assert reconcile(db, NOW)["rejected_identity_or_score"] == 1
+    db.add(SourceSnapshot(provider=f.provider, source_id=f.source_id, fingerprint="b" * 64,
+                          fetched_at=NOW, observation={k: v for k, v in whole.items() if k != "competition_code"}))
+    db.flush()
+    assert reconcile(db, NOW)["no_confirmed_receipt"] == 1
     db.add(SourceSnapshot(provider=f.provider, source_id=f.source_id, fingerprint="a" * 64,
                           fetched_at=NOW, observation=whole))
     db.flush()

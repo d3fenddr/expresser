@@ -51,8 +51,8 @@ def reconcile(db, now, *, apply=False):
             SourceSnapshot.source_id == f.source_id, SourceSnapshot.fetched_at <= now)
             .order_by(SourceSnapshot.fetched_at.desc(), SourceSnapshot.id.desc()).limit(1))
         obs = snapshot.observation if snapshot else None
-        if not obs or obs.get("status") != "final" or obs.get("conflict") or obs.get("competition_code") not in {
-                competition.code, competition.provider_code}:
+        if (not obs or obs.get("status") != "final" or obs.get("conflict") or not obs.get("competition_code")
+                or obs["competition_code"] not in {competition.code, competition.provider_code}):
             counts["no_confirmed_receipt"] += 1
             continue
         source_ids = [obs.get(key) for key in ("home_id", "away_id")]
