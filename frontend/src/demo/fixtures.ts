@@ -142,7 +142,8 @@ export function fixtureById(id: number, now: number): Fixture | undefined {
     status: final ? 'final' : 'scheduled', home_goals: final ? home_goals : null, away_goals: final ? away_goals : null,
     provider: demoSource, data_status: 'fresh', data_quality: 'sampled', last_refreshed,
     best_pick: best, form_last5: { home: form(id), away: form(id + 1) },
-    odds: { source: 'demo', provider: 'Sample prices', checked_at: last_refreshed, prices },
+    odds: final || id % slotsPerDay === 9 ? null : { source: 'demo', provider: 'Sample prices', checked_at: last_refreshed, prices },
+    odds_status: final ? 'closed' : id % slotsPerDay === 9 ? 'stale' : 'available',
     explanation: 'Illustrative probabilities for a fictional fixture.',
   }
 }
@@ -219,6 +220,15 @@ export function analysis(fixture: Fixture): Report {
     },
     comparison: {
       home: side(id), away: side(id + 1), standings_status: fixture.country ? 'available' : 'unavailable',
+      competition_standings: {
+        competition: competition_name!, season: 'Sample season', stage: fixture.country ? 'regular_season' : 'league_phase',
+        status: 'synthetic', sources: [demoSource],
+        rows: catalog[fixture.competition_id - 1].clubs.map((team, i) => ({
+          team, team_id: i + 1, position: i + 1, played: 10, wins: 7 - i, draws: 2, losses: 1 + i,
+          goals_for: 20 - i * 2, goals_against: 8 + i, points: 23 - i * 3, goal_difference: 12 - i * 3,
+          side: team === home_team ? 'home' : team === away_team ? 'away' : null,
+        })),
+      },
       form_order: 'oldest_first', cutoff_utc: fixture.last_refreshed,
       h2h: { matches: meetings, home_wins: 2, draws: 1, away_wins: 0 },
     },

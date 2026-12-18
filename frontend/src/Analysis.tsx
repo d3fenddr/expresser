@@ -89,6 +89,9 @@ function Scoreboard({ fixture: f, timezone }: { fixture: Fixture; timezone: stri
         <div className="kick">
           {status ? <strong>{status}</strong> : <small>Time TBC</small>}
           <small>{statusName(f)}</small>
+          {f.result_detail?.period && ['extra_time', 'penalties'].includes(f.result_detail.period) &&
+            f.home_goals != null && f.away_goals != null && <small>90 min · {f.home_goals} : {f.away_goals}</small>}
+          {f.result_detail?.penalties && <small>Shootout · {f.result_detail.penalties.join(' : ')}</small>}
         </div>
         {team(f.away_team)}
       </div>

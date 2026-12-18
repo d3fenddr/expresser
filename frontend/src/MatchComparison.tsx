@@ -34,6 +34,13 @@ export type Comparison = {
   away: Side
   h2h: { matches: Meeting[]; home_wins: number; draws: number; away_wins: number }
   standings_status: string
+  competition_standings?: {
+    competition: string; season: string; stage?: string | null; group?: string | null; status: string
+    sources: string[]; as_of?: string; expected_teams?: number | null
+    rows: { team_id: number; team: string; side?: 'home' | 'away' | null; position: number; played: number
+      wins: number; draws: number; losses: number; goals_for: number; goals_against: number
+      goal_difference: number; points: number }[]
+  }
   form_order: string
   cutoff_utc?: string
 }
@@ -173,31 +180,42 @@ export function MatchComparison({ fixture: f, data, timezone, tab }: Props) {
 }
 
 export function LeagueRows({ fixture, data }: { fixture: Fixture; data?: Comparison }) {
-  const teams = [fixture.home_team, fixture.away_team]
-  const rows = [data?.home.standing, data?.away.standing]
-  const domestic = fixture.competition_type === 'international_club'
+  const table = data?.competition_standings
+  const stage = table?.stage?.replaceAll('_', ' ')
   return (
     <div className="league-rows">
-      <table aria-label="League standings">
+      <h3>Competition standings</h3>
+      <p className="hint">{[table?.competition ?? fixture.competition_name, table?.season, stage, table?.group].filter(Boolean).join(' · ')}</p>
+      {table?.rows.length ? <>
+      <div className="standings-scroll" role="region" aria-label="Standings columns" tabIndex={0}>
+      <table aria-label="Competition standings">
         <thead>
           <tr>
-            <th>Pos</th><th>Team</th><th title="Played">P</th>
+            <th>Pos</th><th>Team</th><th title="Played">P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th>
             <th title="Goal difference">GD</th><th>Pts</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={i}>
-              <td>{row?.position ?? '—'}</td>
-              <th scope="row">{clubName(teams[i])}{domestic && row && <small>{row.competition}</small>}</th>
-              <td>{row?.played ?? '—'}</td>
-              <td>{row ? (row.goal_difference > 0 ? '+' : '') + row.goal_difference : '—'}</td>
-              <td><strong>{row?.points ?? '—'}</strong></td>
+          {table.rows.map(row => (
+            <tr key={row.team_id} data-side={row.side ?? undefined}>
+              <td>{row.position}</td>
+              <th scope="row"><Crest name={row.team} size={18} /> {clubName(row.team)}
+                {row.side && <small>{row.side === 'home' ? 'Home' : 'Away'}</small>}</th>
+              <td>{row.played}</td><td>{row.wins}</td><td>{row.draws}</td><td>{row.losses}</td>
+              <td>{row.goals_for}</td><td>{row.goals_against}</td>
+              <td>{row.goal_difference > 0 ? '+' : ''}{row.goal_difference}</td>
+              <td><strong>{row.points}</strong></td>
             </tr>
           ))}
         </tbody>
       </table>
-      <small>{rows.some(Boolean) ? 'Season results · GD is goal difference' : 'Standings unavailable'}</small>
+      </div>
+      <p className="hint">{table.status === 'synthetic' ? 'Illustrative standings' : table.status === 'official' ? 'Provider standings' :
+        table.status === 'partial' ? 'Partial calculated table · pre-match results' : 'Calculated table · pre-match results'}
+        {table.sources.length > 0 && ` · ${table.sources.join(', ')}`}
+        {table.as_of && ` · ${new Date(table.as_of).toISOString().slice(0, 10)} UTC`}</p>
+      {['calculated','partial'].includes(table.status) && <p className="hint">Ranked by points, goal difference and goals scored. Official tie-breaks and deductions may differ.</p>}
+      </> : <p className="hint">{data ? 'Standings unavailable for this stage' : 'Loading standings…'}</p>}
     </div>
   )
 }

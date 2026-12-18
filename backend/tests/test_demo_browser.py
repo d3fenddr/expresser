@@ -99,6 +99,10 @@ def test_demo_without_backend(demo_url):
         expect(cards).to_have_count(2)
         expect(page.get_by_role("heading", name="Match overview")).to_be_visible()
         expect(page.get_by_role("region", name="Market probabilities")).to_be_visible()
+        standings = page.get_by_role("table", name="Competition standings")
+        expect(standings.locator("tbody tr")).to_have_count(6)
+        expect(standings.locator('tbody tr[data-side="home"]')).to_have_count(1)
+        expect(standings.locator('tbody tr[data-side="away"]')).to_have_count(1)
         page.get_by_role("button", name="Match analysis", exact=True).click()
         expect(page.get_by_role("heading", name="Match analysis")).to_be_visible()
         for tab, heading in (
@@ -183,6 +187,7 @@ def test_demo_without_backend(demo_url):
         expect(cards.first).to_be_visible()
         cards.first.locator(".match-select").click()
         expect(page.get_by_role("dialog").get_by_role("region", name="Market probabilities")).to_be_visible()
+        expect(page.get_by_role("dialog").get_by_role("table", name="Competition standings").locator("tbody tr")).to_have_count(6)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
         page.get_by_label("Theme Light").click()

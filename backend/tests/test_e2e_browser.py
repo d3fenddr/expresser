@@ -66,7 +66,9 @@ def test_browser_e2e_all_workflows():
         # Each summary shows pre-match probabilities, including display-only outcomes.
         summary = page.locator(".preview .popular-markets")
         summary.wait_for()
-        assert page.locator(".preview .league-rows tbody tr").count() == 2
+        assert page.locator(".preview .league-rows tbody tr").count() > 2
+        assert page.locator('.preview .league-rows tbody tr[data-side="home"]').count() == 1
+        assert page.locator('.preview .league-rows tbody tr[data-side="away"]').count() == 1
         assert page.locator(".preview .compact-h2h").count() == 1
         assert summary.locator("dd").count() == 8
         assert all("%" in text for text in summary.locator("dd").all_inner_texts())
@@ -133,7 +135,8 @@ def test_browser_e2e_all_workflows():
         assert page.locator(".analysis .popular-markets").is_visible()
         assert page.locator("text=Previous meetings").is_visible()
 
-        assert page.locator(".comparison .league-rows tbody tr").count() == 2
+        assert page.locator(".comparison .league-rows tbody tr").count() > 2
+        assert page.locator('.comparison .league-rows tbody tr[data-side]').count() == 2
         page.locator(".heatmap tbody tr").first.wait_for()
         assert page.locator(".heatmap tbody td").count() == 36
         assert page.locator(".modes tbody tr").count() == 3

@@ -31,6 +31,8 @@ export type Fixture = {
   provider?: string
   home_goals?: number | null
   away_goals?: number | null
+  result_detail?: { period: string; display_score?: [number, number]; penalties?: [number, number] } | null
+  result_pending?: boolean
   competition_id: number
   kickoff_utc?: string
   match_date?: string
@@ -50,6 +52,7 @@ export type Fixture = {
   }
   best_pick?: Pick
   odds?: Odds | null
+  odds_status?: string
   explanation?: string
   form_last5?: { home?: string[]; away?: string[] }
   last_refreshed?: string
