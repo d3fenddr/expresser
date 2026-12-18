@@ -97,6 +97,9 @@ class Fixture(Base):
     status: Mapped[str] = mapped_column(String(30))
     home_goals: Mapped[int | None] = mapped_column(Integer)
     away_goals: Mapped[int | None] = mapped_column(Integer)
+    stage: Mapped[str | None] = mapped_column(String(40))
+    stage_group: Mapped[str | None] = mapped_column(String(40))
+    result_detail: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     provider: Mapped[str] = mapped_column(String(40))
     source_id: Mapped[str] = mapped_column(String(120))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -198,6 +201,19 @@ class SourceSnapshot(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     ingestion_run_id: Mapped[int | None] = mapped_column(ForeignKey("ingestion_runs.id"))
     observation: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+class StandingsSnapshot(Base):
+    __tablename__ = "standings_snapshots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    competition_id: Mapped[int] = mapped_column(ForeignKey("competitions.id"))
+    season: Mapped[str] = mapped_column(String(30))
+    stage: Mapped[str] = mapped_column(String(40))
+    stage_group: Mapped[str] = mapped_column(String(40), default="")
+    provider: Mapped[str] = mapped_column(String(80))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rows: Mapped[list] = mapped_column(JSON)
+    __table_args__ = (UniqueConstraint("competition_id", "season", "stage", "stage_group", "provider", "observed_at"),)
 
 
 class IngestionRun(Base):

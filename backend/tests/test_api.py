@@ -283,6 +283,9 @@ def test_summary_keeps_league_table_local_but_meetings_follow_both_clubs():
         assert summary["away"]["standing"]["position"] == 1
         assert summary["away"]["standing"]["points"] == 3
         assert summary["away"]["standing"]["played"] == 1
+        table = summary["competition_standings"]
+        assert table["status"] == "partial"
+        assert [row["side"] for row in table["rows"]] == ["away", "home"]
         assert len(summary["h2h"]["matches"]) == 2
         assert summary["h2h"]["home_wins"] == summary["h2h"]["away_wins"] == 1
         assert report["features"]["model"]["competition_matches"] == 0

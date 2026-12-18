@@ -145,11 +145,30 @@ def test_failed_updates_leave_previous_coverage_in_place(local):
     assert coverage.features == previous
 
 
+def test_half_time_clears_and_newer_same_source_final_can_be_corrected(local, monkeypatch):
+    db, receive = local
+    past = "2026-06-30T15:00:00Z"
+    receive(row(kickoff_utc=past, status="live", home_goals=1, away_goals=0,
+                result_detail={"period": "half_time"}))
+    fixture = db.scalar(select(Fixture))
+    assert fixture.result_detail == {"period": "half_time"}
+    receive(row(kickoff_utc=past, status="final", home_goals=2, away_goals=1, source_updated_at=NOW.isoformat()))
+    assert fixture.result_detail is None and fixture.actual_kickoff_utc is None
+    corrected = NOW + timedelta(hours=1)
+    monkeypatch.setattr(ingestion, "utcnow", lambda: corrected)
+    receive(row(kickoff_utc=past, status="final", home_goals=2, away_goals=0, source_updated_at=corrected.isoformat()))
+    assert (fixture.home_goals, fixture.away_goals) == (2, 0)
+    assert ingestion._utc(fixture.result_observed_at) == corrected
+
+
 def test_extra_time_and_unzoned_kickoffs_are_not_regulation_results():
     data = {"fixture": {"id": 5, "date": "2026-07-01T12:00Z", "status": {"short": "PEN"}},
             "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 2, "name": "B"}},
             "goals": {"home": 6, "away": 4}}
-    assert ApiFootballProvider._normalize(data, "en.1", 2026)["status"] != "final"
+    result = ApiFootballProvider._normalize(data, "en.1", 2026)
+    assert result["status"] == "final"
+    assert result["result_detail"]["period"] == "penalties"
+    assert (result["home_goals"], result["away_goals"]) == (None, None)
     data["fixture"]["date"] = "2026-07-01T12:00"
     with pytest.raises(ProviderError):
         ApiFootballProvider._normalize(data, "en.1", 2026)

@@ -36,6 +36,7 @@ from .favorites import favorite
 from .catalog import display_report
 from .analytics.history import result_record
 from .comparison import build_comparison, estimated_standings, head_to_head
+from .standings import apply_provider_table, competition_table
 from .db import (
     ApiUsage,
     AppSetting,
@@ -108,6 +109,23 @@ def current_quotes(f: Fixture, now: datetime) -> dict | None:
     return None
 
 
+def market_status(f: Fixture, now: datetime, quote: dict | None) -> str:
+    if os.getenv("EXPRESSER_RESULTS_ONLY") == "1":
+        return "disabled"
+    if f.status in {"final", "live", "cancelled", "abandoned"} or (f.kickoff_utc and aware(f.kickoff_utc) <= now):
+        return "closed"
+    if f.status != "scheduled" or f.data_state == "conflict" or not f.kickoff_utc or f.schedule_precision == "date_only":
+        return "unavailable"
+    if quote:
+        return "available"
+    observed = getattr(f, "odds_observed_at", None) or f.fetched_at
+    if f.prematch_odds and observed and now - aware(observed) > timedelta(hours=24):
+        return "stale"
+    if f.provider in {"openligadb", "openfootball", "footballdata", "apifootball"}:
+        return "not_covered"
+    return "unavailable"
+
+
 def fixture_dict(db: Session, f: Fixture, include_pick: bool = True, *, clubs=None, leagues=None, picks=None) -> dict:
     c = leagues.get(f.competition_id) if leagues is not None else db.get(Competition, f.competition_id)
     h = clubs.get(f.home_team_id) if clubs is not None else db.get(Team, f.home_team_id)
@@ -119,6 +137,8 @@ def fixture_dict(db: Session, f: Fixture, include_pick: bool = True, *, clubs=No
         if pred and pred.model_version == VERSION and pred.markets:
             best_pick = pred.markets[0]
 
+    now = utcnow()
+    quote = current_quotes(f, now)
     out = {
         "id": f.id,
         "kickoff_utc": aware(f.kickoff_utc).isoformat() if f.kickoff_utc else None,
@@ -132,14 +152,19 @@ def fixture_dict(db: Session, f: Fixture, include_pick: bool = True, *, clubs=No
         "competition_type": c.type if c else "domestic_top",
         "country": c.country if c else None,
         "status": f.status,
-        "home_goals": f.home_goals,
-        "away_goals": f.away_goals,
+        "home_goals": f.home_goals if f.data_state != "conflict" else None,
+        "away_goals": f.away_goals if f.data_state != "conflict" else None,
+        "result_detail": f.result_detail if f.data_state != "conflict" else None,
+        "result_pending": f.status in {"scheduled", "unknown"} and (
+            aware(f.kickoff_utc) < now if f.kickoff_utc else
+            bool(f.match_date and f.match_date < now.astimezone(timezone.utc).date())),
         "data_status": "stale" if f.data_state == "fresh" and utcnow() - aware(f.fetched_at) > timedelta(hours=6) else f.data_state,
         "provider": f.provider,
         "source_id": f.source_id,
         "last_refreshed": aware(f.fetched_at).isoformat(),
         "best_pick": best_pick,
-        "odds": current_quotes(f, utcnow()),
+        "odds": quote,
+        "odds_status": market_status(f, now, quote),
     }
     return out
 
@@ -261,6 +286,13 @@ def comparison_dict(db: Session, f: Fixture, batch: AnalysisBatch | None = None)
     home, away = f.home_team_id, f.away_team_id
     result = build_comparison(batch.history(f, cutoff), str(home), str(away), cutoff, str(f.competition_id))
     c = db.get(Competition, f.competition_id)
+    season_fixtures = list(db.scalars(select(Fixture).where(
+        Fixture.competition_id == f.competition_id, Fixture.season == f.season)))
+    ids = {team for item in season_fixtures for team in (item.home_team_id, item.away_team_id)}
+    teams = dict(db.execute(select(Team.id, Team.name).where(Team.id.in_(ids))).all())
+    table = competition_table(c, f, season_fixtures,
+        batch._history(c.id, cutoff, f.season, latest=latest), teams, cutoff)
+    result["competition_standings"] = apply_provider_table(db, table, f, cutoff, latest=latest)
     for side, team in (("home", home), ("away", away)):
         league, season = c, f.season
         if c.type == "international_club":
@@ -809,6 +841,24 @@ def model_status(db: Session = Depends(session)):
     }
 
 
+@app.get("/api/providers/market-coverage")
+def market_coverage(db: Session = Depends(session)):
+    now = utcnow()
+    rows = db.execute(select(Fixture, Competition.name).join(Competition).where(
+        Fixture.status == "scheduled", Fixture.data_state != "conflict", Fixture.schedule_precision == "exact",
+        Fixture.kickoff_utc > now, Fixture.kickoff_utc <= now + timedelta(days=7)))
+    counts = {}
+    for f, name in rows:
+        key = f.competition_id, f.provider
+        item = counts.setdefault(key, {"competition": name, "provider": f.provider,
+                                       "fixtures": 0, "available": 0, "stale": 0})
+        item["fixtures"] += 1
+        status = market_status(f, now, current_quotes(f, now))
+        if status in {"available", "stale"}:
+            item[status] += 1
+    return {"items": sorted(counts.values(), key=lambda row: (row["competition"], row["provider"]))}
+
+
 @app.get("/api/providers/coverage")
 def provider_coverage(db: Session = Depends(session)):
     rows = db.scalars(select(Coverage)).all()
@@ -855,16 +905,16 @@ def refresh_state(db: Session = Depends(session)):
     if running or current_season(now) < 2026:
         return {"run_id": running, "due": []}
     recent = set(db.scalars(select(Fixture.competition_id).where(
-        Fixture.provider.in_(["espn", "365scores"]), Fixture.status.in_(["live", "scheduled"]),
-        Fixture.kickoff_utc.between(now - timedelta(hours=6), now))))
-    checked = {(row.competition_id, row.season[:4]): aware(row.checked_at) for row in db.scalars(
+        Fixture.provider.in_(["espn", "365scores"]), Fixture.status.in_(["live", "scheduled", "unknown"]),
+        Fixture.data_state != "conflict", Fixture.kickoff_utc.between(now - timedelta(hours=6), now))))
+    checked = {(row.competition_id, row.season[:4], row.provider): aware(row.checked_at) for row in db.scalars(
         select(Coverage).where(Coverage.provider.in_(["espn", "365scores"])))}
     # Unpublished seasons and transient upstream errors must not cause minute-by-minute retries.
     last_failure = {}
     for run in db.scalars(select(IngestionRun).where(IngestionRun.finished_at >= now - timedelta(hours=6))
                           .order_by(IngestionRun.finished_at)):
         for step in run.progress.get("steps", []):
-            if step.get("status") == "error":
+            if step.get("status") in {"error", "skipped"} and "season" in step:
                 key = step["competition_id"], str(step["season"])
                 last_failure[key] = aware(run.finished_at)
     due = []
@@ -874,7 +924,10 @@ def refresh_state(db: Session = Depends(session)):
         interval = timedelta(minutes=15) if c.id in recent else timedelta(hours=6)
         year = now.year if c.season_format == "calendar_year" else current_season(now)
         key = c.id, str(year)
-        if all(t is None or now - t >= interval for t in (checked.get(key), last_failure.get(key))):
+        checked_at = checked.get((c.id, str(year), schedule_provider(c, year)))
+        failed_at = last_failure.get(key)
+        if ((checked_at is None or now - checked_at >= interval)
+                and (failed_at is None or now - failed_at >= max(interval, timedelta(hours=1)))):
             due.append(c.id)
     return {"run_id": None, "due": due}
 

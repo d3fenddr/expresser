@@ -103,15 +103,28 @@ class FootballDataOrgProvider(PublicProvider):
                 "SCHEDULED": "scheduled",
                 "POSTPONED": "postponed",
                 "CANCELLED": "cancelled",
-                "SUSPENDED": "postponed"
+                "SUSPENDED": "suspended",
+                "CANCELED": "cancelled",
             }
             status = status_map.get(row.get("status"), "unknown")
-            if status == "final" and row.get("score", {}).get("duration", "REGULAR") != "REGULAR":
-                status = "unknown"
             date_only = row.get("status") in {"SCHEDULED", "SUSPENDED", "POSTPONED", "CANCELLED"}
-            score = row.get("score", {}).get("fullTime", {})
+            scores = row.get("score", {})
+            duration = scores.get("duration", "REGULAR")
+            period = {"EXTRA_TIME": "extra_time", "PENALTY_SHOOTOUT": "penalties"}.get(duration)
+            if status == "final" and duration != "REGULAR" and not period:
+                status = "unknown"
+            score = scores.get("regularTime" if period else "fullTime", {})
             hg = score.get("home") if status == "final" else None
             ag = score.get("away") if status == "final" else None
+            detail = {"period": period} if status == "final" and period else {"period": "half_time"} if row.get("status") == "PAUSED" else {}
+            for field, key in (("display_score", "fullTime"), ("penalties", "penalties")):
+                pair = [scores.get(key, {}).get(side) for side in ("home", "away")]
+                if period and status == "final" and all(type(value) is int for value in pair):
+                    detail[field] = pair
+            stage = row.get("stage")
+            group = row.get("group")
+            if competition_code == "uefa.cl" and season >= 2024 and stage == "GROUP_STAGE" and not group:
+                stage = "LEAGUE_PHASE"
             return {
                 "provider": "football-data.org",
                 "source_id": str(row["id"]),
@@ -126,6 +139,9 @@ class FootballDataOrgProvider(PublicProvider):
                 "status": status,
                 "home_goals": hg,
                 "away_goals": ag,
+                "stage": stage.lower() if isinstance(stage, str) else None,
+                "stage_group": group,
+                "result_detail": detail or None,
                 "source_updated_at": row.get("lastUpdated"),
                 "raw": row
             }
