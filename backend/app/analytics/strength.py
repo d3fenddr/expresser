@@ -8,7 +8,7 @@ VERSION = "class-poisson-v3"
 DEFAULT_RHO = -0.05
 
 
-@dataclass(slots=True)
+@dataclass
 class Strength:
     attack: float = 0.0
     weakness: float = 0.0
@@ -55,8 +55,7 @@ class LeagueState:
         return avg + edge, avg - edge, decay
 
     def _team(self, key, when, kickoff):
-        team = self.teams.get(key)
-        return team.at(when) if team else Strength()
+        return self.teams.get(key, Strength()).at(when)
 
     def _gain(self, team):
         return 0.04 + 0.08 / (1 + team.weight / 5)

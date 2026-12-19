@@ -12,7 +12,7 @@ from .outcomes import asian_result
 from .strength import Correction, LeagueState, VERSION
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class PastMatch:
     kickoff: datetime
     finalized_at: datetime
@@ -32,7 +32,7 @@ class PastMatch:
             raise ValueError("a team cannot play itself")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Market:
     code: str
     line: float | None
@@ -59,7 +59,7 @@ def _past(matches: Iterable[PastMatch], cutoff: datetime, competition_id: str | 
 
 def team_features(matches: Iterable[PastMatch], team_id: str, cutoff: datetime) -> dict:
     """Explainable form from matches finalized strictly before cutoff."""
-    history = _past((m for m in matches if team_id in (m.home_id, m.away_id)), cutoff)
+    history = [m for m in _past(matches, cutoff) if team_id in (m.home_id, m.away_id)]
 
     def summary(rows: list[PastMatch]) -> dict:
         n = len(rows)
@@ -132,8 +132,7 @@ def score_matrix(home_lambda: float, away_lambda: float, max_goals: int = 24, *,
     if not (0 < home_lambda <= 4 and 0 < away_lambda <= 4) or max_goals < 12:
         raise ValueError("lambdas must be in (0, 4], max_goals >= 12")
     def pmf(lam: float) -> list[float]:
-        scale = exp(-lam)
-        rows = [scale * lam ** i / factorial(i) for i in range(max_goals)]
+        rows = [exp(-lam) * lam ** i / factorial(i) for i in range(max_goals)]
         # Preserve all tail mass. Only comparisons involving this bucket can change.
         rows.append(max(0.0, 1 - sum(rows)))
         return rows
