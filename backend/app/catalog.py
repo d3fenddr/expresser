@@ -140,10 +140,12 @@ CANONICAL_COMPETITIONS = [
 ]
 
 
+COMPETITION_NAMES = {code: name for code, name, *_ in CANONICAL_COMPETITIONS}
+
+
 def display_report(report: dict) -> dict:
     """Translate archived labels on read so saved evaluations remain immutable."""
     result = report.copy()
-    names = {code: name for code, name, *_ in CANONICAL_COMPETITIONS}
     code = result.get("competition_code")
     for key in ("competition", "competition_name", "decision_reason", "warning"):
         value = result.get(key)
@@ -151,7 +153,7 @@ def display_report(report: dict) -> dict:
             continue
         if key in {"competition", "competition_name"}:
             # Older Bundesliga reports predate competition IDs.
-            result[key] = "Bundesliga" if value == "Бундеслига" else names.get(code, "Legacy competition")
+            result[key] = "Bundesliga" if value == "Бундеслига" else COMPETITION_NAMES.get(code, "Legacy competition")
         elif key == "decision_reason" and result.get("promoted"):
             result[key] = "The archived model passed the evaluation criteria in use at that time."
         else:
@@ -160,13 +162,14 @@ def display_report(report: dict) -> dict:
 
 
 def seed_catalog(db: Session) -> None:
+    countries = {row.code: row for row in db.scalars(select(Country))}
     for confederation, countries_dict in (
         ("UEFA", UEFA_COUNTRIES),
         ("AFC", AFC_COUNTRIES),
         ("CAF", CAF_COUNTRIES),
     ):
         for code, name in countries_dict.items():
-            country = db.get(Country, code)
+            country = countries.get(code)
             if not country:
                 db.add(Country(code=code, name=name, confederation=confederation, eligible=True))
             else:
@@ -175,8 +178,10 @@ def seed_catalog(db: Session) -> None:
                 country.eligible = True
     db.flush()
 
-    for code, name, country, kind, provider, provider_code, season_format, default_status in CANONICAL_COMPETITIONS:
-        comp = db.scalar(select(Competition).where(Competition.code == code))
+    competitions = {row.code: row for row in db.scalars(select(Competition))}
+    covered = set(db.scalars(select(Coverage.competition_id).distinct()))
+    for code, name, country, kind, provider, provider_code, season_format, _ in CANONICAL_COMPETITIONS:
+        comp = competitions.get(code)
         if not comp:
             db.add(Competition(
                 code=code,
@@ -198,6 +203,6 @@ def seed_catalog(db: Session) -> None:
             if provider:
                 comp.provider = provider
                 comp.provider_code = provider_code
-            if not db.scalar(select(Coverage.id).where(Coverage.competition_id == comp.id).limit(1)):
+            if comp.id not in covered:
                 comp.data_status = "unsupported"
     db.commit()

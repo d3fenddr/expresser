@@ -10,11 +10,8 @@ from datetime import datetime, timezone
 from collections import defaultdict
 from typing import Sequence
 
-import numpy as np
-
 from .core import PastMatch, chronological, forecast, losses, markets, probabilities, score_matrix
 from .outcomes import settlement
-from .uncertainty import block_interval
 from .strength import Correction, DEFAULT_RHO, VERSION
 
 
@@ -65,6 +62,8 @@ class LogisticCalibrator:
         if len(probabilities) < 20 or len(set(outcomes)) < 2:
             return cls(1.0, 0.0)
 
+        import numpy as np
+
         eps = 1e-6
         logits = np.array([math.log(max(eps, min(1 - eps, p)) / (1 - max(eps, min(1 - eps, p)))) for p in probabilities])
         y = np.array(outcomes, dtype=float)
@@ -84,6 +83,8 @@ class LogisticCalibrator:
         return cls(float(a), float(b))
 
     def predict(self, p: float) -> float:
+        import numpy as np
+
         eps = 1e-6
         p = max(eps, min(1 - eps, p))
         logit = math.log(p / (1 - p))
@@ -95,6 +96,8 @@ def compute_ece(probs: Sequence[float], outcomes: Sequence[int], n_bins: int = 5
     """Computes Expected Calibration Error and reliability diagram bins."""
     if not probs or len(probs) != len(outcomes):
         return 0.0, []
+
+    import numpy as np
 
     bins = np.linspace(0.0, 1.0, n_bins + 1)
     bin_data = []
@@ -266,6 +269,9 @@ def evaluate_and_calibrate(all_matches: Sequence[PastMatch], min_train: int = 40
     _, bins = compute_ece([r[0] for r in trio], [r[1] for r in trio], n_bins=10)
     ece = _mean([metrics[k]["ece"] for k in ("P1", "X", "P2")])
     weeks = [m.kickoff.strftime("%G-%V") for m in rows if m.kickoff >= test_at]
+    import numpy as np
+    from .uncertainty import block_interval
+
     change = np.array(test_losses)[:, 1] - np.array(raw_losses)[:, 1]
     interval = block_interval(change, weeks) if len(set(weeks)) >= 8 else None
     reasons = []

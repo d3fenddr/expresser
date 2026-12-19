@@ -2,6 +2,7 @@ import asyncio
 import csv
 import io
 import json
+from functools import cache, cached_property
 from math import prod
 import os
 import threading
@@ -35,8 +36,8 @@ from .analytics.strength import Correction, VERSION
 from .favorites import favorite
 from .catalog import display_report
 from .analytics.history import result_record
-from .comparison import build_comparison, estimated_standings, head_to_head
-from .standings import apply_provider_table, competition_table
+from .comparison import build_comparison, estimated_table, head_to_head, recent_forms
+from .standings import GROUPED_DOMESTIC, LEAGUES as DOMESTIC_TYPES, apply_provider_table, competition_table
 from .db import (
     ApiUsage,
     AppSetting,
@@ -188,7 +189,12 @@ def visible_result(f, cutoff, latest=False):
 def past_matches(db: Session, competition_id: int, cutoff: datetime, season: str | None = None,
                  *, latest=False) -> list[PastMatch]:
     cutoff_date = cutoff.date()
-    q = select(Fixture).where(
+    q = select(
+        Fixture.competition_id, Fixture.home_team_id, Fixture.away_team_id,
+        Fixture.kickoff_utc, Fixture.match_date, Fixture.home_goals, Fixture.away_goals,
+        Fixture.status, Fixture.data_state, Fixture.result_observed_at, Fixture.fetched_at,
+        Fixture.published_at, Fixture.source_updated_at, Fixture.actual_kickoff_utc,
+    ).where(
         Fixture.competition_id == competition_id,
         Fixture.status == "final",
         Fixture.data_state != "conflict",
@@ -201,7 +207,7 @@ def past_matches(db: Session, competition_id: int, cutoff: datetime, season: str
     )
     if season is not None:
         q = q.where(Fixture.season == season)
-    return [match for f in db.scalars(q) if (match := visible_result(f, cutoff, latest))]
+    return [match for f in db.execute(q) if (match := visible_result(f, cutoff, latest))]
 
 
 class AnalysisBatch:
@@ -210,11 +216,17 @@ class AnalysisBatch:
         self.db = db
         self.now = utcnow()
         self.histories = {}
-        self.verified = {}
+        self.forms = {}
+        self.tables = {}
+        self.domestic = {}
         self.states = {}
         self.codes = dict(db.execute(select(Competition.id, Competition.code)).all())
-        self.models = {}
-        for model in db.scalars(select(ModelVersion).where(
+
+    @cached_property
+    def models(self):
+        # Comparisons and the overview don't need calibration artifacts.
+        models = {}
+        for model in self.db.scalars(select(ModelVersion).where(
                 ModelVersion.status == "promoted", ModelVersion.name == VERSION).order_by(ModelVersion.id)):
             report = model.metrics
             if (not report.get("candidate_passed") or report.get("artifact_hash") != model.artifact_hash
@@ -227,10 +239,71 @@ class AnalysisBatch:
                 params = Correction(**report["correction"])
                 checked = {k for k, stats in report["market_metrics"].items() if stats.get("calibrated")}
                 if "1X2" in checked:
-                    self.models[report["competition_id"]] = (max(dates), params, checked, model.artifact_hash)
+                    models[report["competition_id"]] = (max(dates), params, checked, model.artifact_hash)
             except (AttributeError, KeyError, ValueError, TypeError):
                 # Invalid or old artifacts cannot grant a validation label.
                 continue
+        return models
+
+    def domestic_leagues(self, teams, cutoff):
+        # For European matches, resolve each club's most recent visible domestic season.
+        cache = self.domestic.setdefault(cutoff, {})
+        unknown = set(teams) - cache.keys()
+        if not unknown:
+            return
+        candidates = self.db.execute(select(Competition, Fixture).join(Fixture).where(
+            Competition.type.in_(DOMESTIC_TYPES),
+            or_(Fixture.home_team_id.in_(unknown), Fixture.away_team_id.in_(unknown)),
+            Fixture.status == "final", Fixture.data_state != "conflict",
+            Fixture.kickoff_utc < cutoff - timedelta(days=1),
+            Fixture.kickoff_utc >= cutoff - timedelta(days=180),
+            or_(Fixture.source_updated_at.is_(None), Fixture.source_updated_at < cutoff),
+        ).order_by(Fixture.kickoff_utc.desc()))
+        for league, row in candidates:
+            if not visible_result(row, cutoff):
+                continue
+            for team in (row.home_team_id, row.away_team_id):
+                if team in unknown:
+                    cache[team] = league, row.season
+                    unknown.remove(team)
+            if not unknown:
+                break
+        cache.update(dict.fromkeys(unknown))
+
+    def standing(self, competition, season, team, cutoff, latest):
+        league = competition
+        if competition.type == "international_club":
+            self.domestic_leagues([team], cutoff)
+            if not self.domestic[cutoff][team]:
+                return None
+            league, season = self.domestic[cutoff][team]
+        if not season or league.type not in DOMESTIC_TYPES:
+            return None
+        key = (league.id, cutoff, season, latest)
+        if key not in self.tables:
+            history = self._history(league.id, cutoff, season, latest=latest)
+            self.tables[key] = estimated_table(history, grouped=league.code in GROUPED_DOMESTIC)
+        row = self.tables[key].get(str(team))
+        if row:
+            return {**row, "competition": league.name, "season": season}
+        return None
+
+    def preview(self, f, competition):
+        """Compute only fields shown in the calendar, sharing work across the page."""
+        cid = f.competition_id
+        if cid not in self.forms:
+            self.forms[cid] = recent_forms(self.history(f, self.now), self.now)
+        _, _, meta, grid, checked = self.predict(f, self.now)
+        ranked = ranked_picks(markets(grid), manual_override=True, limit=1) if meta["quality"] == "sampled" else []
+        teams = {"home": f.home_team_id, "away": f.away_team_id}
+        return {
+            "best_pick": market_dict(ranked[0], market_key(ranked[0]) in checked) if ranked else None,
+            "form_last5": {side: self.forms[cid].get(str(team), []) for side, team in teams.items()},
+            "standing": {side: self.standing(competition, f.season, team, self.now, True)
+                         for side, team in teams.items()},
+            "data_quality": meta["quality"],
+            "explanation": "Estimated from completed matches and team form.",
+        }
 
     def context(self, cid, cutoff):
         group = family(self.codes[cid])
@@ -286,49 +359,42 @@ def comparison_dict(db: Session, f: Fixture, batch: AnalysisBatch | None = None)
     home, away = f.home_team_id, f.away_team_id
     result = build_comparison(batch.history(f, cutoff), str(home), str(away), cutoff, str(f.competition_id))
     c = db.get(Competition, f.competition_id)
-    season_fixtures = list(db.scalars(select(Fixture).where(
-        Fixture.competition_id == f.competition_id, Fixture.season == f.season)))
-    ids = {team for item in season_fixtures for team in (item.home_team_id, item.away_team_id)}
+    season_fixtures = db.execute(select(
+        Fixture.id, Fixture.home_team_id, Fixture.away_team_id, Fixture.kickoff_utc, Fixture.match_date,
+        Fixture.stage, Fixture.stage_group, Fixture.season, Fixture.data_state, Fixture.schedule_observed_at,
+        Fixture.result_observed_at, Fixture.provider, Fixture.status,
+    ).where(Fixture.competition_id == f.competition_id, Fixture.season == f.season)).all()
+    ids = {home, away}
+    ids.update(team for item in season_fixtures for team in (item.home_team_id, item.away_team_id))
     teams = dict(db.execute(select(Team.id, Team.name).where(Team.id.in_(ids))).all())
     table = competition_table(c, f, season_fixtures,
         batch._history(c.id, cutoff, f.season, latest=latest), teams, cutoff)
     result["competition_standings"] = apply_provider_table(db, table, f, cutoff, latest=latest)
+    if c.type == "international_club":
+        batch.domestic_leagues([home, away], cutoff)
     for side, team in (("home", home), ("away", away)):
-        league, season = c, f.season
-        if c.type == "international_club":
-            # Knockout games cannot be used to rank a league phase.
-            candidates = db.execute(select(Competition, Fixture).join(Fixture).where(
-                Competition.type.in_(("domestic_top", "domestic_lower")),
-                or_(Fixture.home_team_id == team, Fixture.away_team_id == team),
-                Fixture.status == "final", Fixture.data_state != "conflict",
-                Fixture.kickoff_utc < cutoff - timedelta(days=1),
-                Fixture.kickoff_utc >= cutoff - timedelta(days=180),
-                or_(Fixture.source_updated_at.is_(None), Fixture.source_updated_at < cutoff),
-            ).order_by(Fixture.kickoff_utc.desc()))
-            last = next(((comp, row.season) for comp, row in candidates if visible_result(row, cutoff)), None)
-            if not last:
-                continue
-            league, season = last
-        if not season or league.type not in ("domestic_top", "domestic_lower"):
-            continue
-        standing = estimated_standings(batch._history(league.id, cutoff, season, latest=latest), str(team),
-                                       grouped=league.code in {"es.3", "it.3"})
+        standing = batch.standing(c, f.season, team, cutoff, latest)
         if standing:
-            result[side]["standing"] = {**standing, "competition": league.name, "season": season}
+            result[side]["standing"] = standing
             result["standings_status"] = "estimated"
 
     # The clubs may have met in another division or European competition.
-    pairs = db.scalars(select(Fixture).join(Competition).where(
+    pairs = db.execute(select(Fixture, Competition.name).join(Competition).where(
         Fixture.home_team_id.in_((home, away)), Fixture.away_team_id.in_((home, away)),
         Competition.type.in_(("domestic_top", "domestic_lower", "international_club")),
         Fixture.status == "final", Fixture.data_state != "conflict"))
-    known = sorted((m for row in pairs if (m := visible_result(row, cutoff, latest))),
-                   key=lambda m: m.kickoff)
+    names = {}
+    known = []
+    for row, name in pairs:
+        if m := visible_result(row, cutoff, latest):
+            names[m.competition_id] = name
+            known.append(m)
+    known.sort(key=lambda m: m.kickoff)
     result["h2h"] = head_to_head(known, str(home), str(away))
     for match in result["h2h"]["matches"]:
-        match["home_team"] = db.get(Team, int(match["home_id"])).name
-        match["away_team"] = db.get(Team, int(match["away_id"])).name
-        match["competition_name"] = db.get(Competition, int(match["competition_id"])).name
+        match["home_team"] = teams[int(match["home_id"])]
+        match["away_team"] = teams[int(match["away_id"])]
+        match["competition_name"] = names[match["competition_id"]]
     return result
 
 
@@ -485,11 +551,16 @@ def overview(db: Session = Depends(session)):
     """Count fixtures with sampled results-only histories in the next 168 hours."""
     batch = AnalysisBatch(db)
     now = batch.now
-    window = db.scalars(select(Fixture).join(Competition).where(
+    window = db.execute(select(Fixture.competition_id, Fixture.home_team_id,
+                               Fixture.away_team_id, Fixture.kickoff_utc).join(Competition).where(
         Fixture.status == "scheduled", Fixture.schedule_precision == "exact",
         Fixture.data_state != "conflict", Competition.eligible.is_(True),
         Fixture.kickoff_utc > now, Fixture.kickoff_utc < now + timedelta(days=7))).all()
-    timestamps = db.scalar(select(func.max(Fixture.fetched_at)))
+    timestamps, competitions, scheduled, finished = db.execute(select(
+        func.max(Fixture.fetched_at), func.count(func.distinct(Fixture.competition_id)),
+        func.count().filter(Fixture.status == "scheduled"),
+        func.count().filter(Fixture.status == "final"),
+    )).one()
     groups = {}
     sampled = 0
     for f in window:
@@ -500,15 +571,15 @@ def overview(db: Session = Depends(session)):
         _, _, meta = state.estimate(str(f.home_team_id), str(f.away_team_id), now,
                                     kickoff=aware(f.kickoff_utc))
         sampled += meta["quality"] == "sampled"
-    return {"competitions": db.scalar(select(func.count(func.distinct(Fixture.competition_id)))),
+    return {"competitions": competitions,
             "catalog": len(batch.codes), "predictions": sampled, "eligible": len(window),
-            "scheduled": db.scalar(select(func.count()).where(Fixture.status == "scheduled")),
-            "finished": db.scalar(select(func.count()).where(Fixture.status == "final")),
+            "scheduled": scheduled, "finished": finished,
             "model_version": VERSION, "as_of": aware(timestamps).isoformat() if timestamps else None,
             "from": now.isoformat(), "to": (now + timedelta(days=7)).isoformat()}
 
 
 @app.get("/api/benchmark")
+@cache
 def benchmark():
     """Frozen aggregate replay. No match records or live model fitting."""
     return json.loads(Path(__file__).with_name("benchmark.json").read_text(encoding="utf8"))
@@ -551,18 +622,13 @@ def cup_windows(db: Session, rows: list[Competition]) -> dict:
     if not ids:
         return {}
     now = utcnow()
-    upcoming, previous = {}, {}
-    for cid, kickoff, status in db.execute(select(
-        Fixture.competition_id, Fixture.kickoff_utc, Fixture.status
-    ).where(
+    upcoming = {}
+    for cid, kickoff in db.execute(select(Fixture.competition_id, Fixture.kickoff_utc).where(
         Fixture.competition_id.in_(ids), Fixture.kickoff_utc.is_not(None),
-        Fixture.data_state != "conflict", Fixture.status.in_(["scheduled", "live", "final"]),
+        Fixture.data_state != "conflict",
+        or_(Fixture.status == "live", and_(Fixture.status == "scheduled", Fixture.kickoff_utc >= now)),
     ).order_by(Fixture.kickoff_utc)):
-        instant = aware(kickoff)
-        if status == "final":
-            previous.setdefault(cid, []).append(instant)
-        elif instant >= now or status == "live":
-            upcoming.setdefault(cid, []).append(instant)
+        upcoming.setdefault(cid, []).append(aware(kickoff))
     # Keep date-only rounds selectable without inventing a UTC kickoff.
     domestic = [c.id for c in rows if c.id in ids and c.type in ("domestic_top", "domestic_lower")]
     undated = {}
@@ -570,7 +636,22 @@ def cup_windows(db: Session, rows: list[Competition]) -> dict:
             Fixture.competition_id.in_(domestic), Fixture.status == "scheduled",
             Fixture.match_date >= now.date(), Fixture.data_state != "conflict").order_by(Fixture.match_date)):
         undated.setdefault(cid, []).append(day)
+    # Only leagues with no next round need the most recent two-day results window.
     windows = {}
+    missing = set(ids) - upcoming.keys() - undated.keys()
+    if missing:
+        final = (Fixture.status == "final", Fixture.data_state != "conflict",
+                 Fixture.kickoff_utc.is_not(None))
+        ends = dict(db.execute(select(Fixture.competition_id, func.max(Fixture.kickoff_utc)).where(
+            *final, Fixture.competition_id.in_(missing)).group_by(Fixture.competition_id)).all())
+        if ends:
+            ranges = [and_(Fixture.competition_id == cid, Fixture.kickoff_utc.between(
+                end - timedelta(days=2), end)) for cid, end in ends.items()]
+            for cid, first in db.execute(select(Fixture.competition_id, func.min(Fixture.kickoff_utc)).where(
+                    *final, or_(*ranges)).group_by(Fixture.competition_id)):
+                windows[cid] = {"first": aware(first).isoformat(), "last": aware(ends[cid]).isoformat(),
+                                "upcoming": False}
+
     for cid in ids:
         dates = undated.get(cid)
         if dates and (cid not in upcoming or dates[0] < upcoming[cid][0].date()):
@@ -579,12 +660,10 @@ def cup_windows(db: Session, rows: list[Competition]) -> dict:
             last = max(d for d in days if d <= anchor + timedelta(days=2))
             windows[cid] = {"first": anchor.isoformat(), "last": last.isoformat(), "upcoming": True}
             continue
-        times = upcoming.get(cid) or previous.get(cid)
-        if times:
-            anchor = times[0] if cid in upcoming else times[-1]
-            group = [t for t in times if abs(t - anchor) <= timedelta(days=2)]
-            windows[cid] = {"first": group[0].isoformat(), "last": group[-1].isoformat(),
-                            "upcoming": cid in upcoming}
+        if times := upcoming.get(cid):
+            end = times[0] + timedelta(days=2)
+            last = max(t for t in times if t <= end)
+            windows[cid] = {"first": times[0].isoformat(), "last": last.isoformat(), "upcoming": True}
     return windows
 
 
@@ -680,7 +759,8 @@ def fixtures(
         raise HTTPException(422, "Select a range of up to 60 days.")
     first_day = local_from or (from_.astimezone(zone).date() if from_ else None)
     last_day = local_to or (to.astimezone(zone).date() if to else None)
-    q = select(Fixture).join(Competition).where(Competition.eligible == True, Competition.type != "domestic_cup", Fixture.data_state != "conflict")
+    conditions = [Competition.eligible.is_(True), Competition.type != "domestic_cup",
+                  Fixture.data_state != "conflict"]
     exact = [Fixture.kickoff_utc.is_not(None)]
     dated = [Fixture.kickoff_utc.is_(None), Fixture.match_date.is_not(None)]
     if from_: exact.append(Fixture.kickoff_utc >= aware(from_))
@@ -692,52 +772,66 @@ def fixtures(
     if first_day: dated.append(Fixture.match_date >= first_day)
     if last_day: dated.append(Fixture.match_date <= last_day)
     if active:
-        q = q.where(Fixture.status == "scheduled")
+        conditions.append(Fixture.status == "scheduled")
         exact.append(Fixture.kickoff_utc > utcnow())
         dated.append(Fixture.match_date >= datetime.now(zone).date())
-    q = q.where(or_(and_(*exact), and_(*dated)))
     if league_ids:
         try: ids = [int(s) for s in league_ids.split(",")]
         except ValueError: raise HTTPException(422, "Invalid competition identifiers.")
-        q = q.where(Fixture.competition_id.in_(ids))
+        conditions.append(Fixture.competition_id.in_(ids))
     if countries:
-        q = q.where(Competition.country.in_([s.upper() for s in countries.split(",")]))
-    rows = db.scalars(q.order_by(Fixture.id)).all()
-    rows.sort(key=lambda f: (aware(f.kickoff_utc).astimezone(zone).date() if f.kickoff_utc else f.match_date,
-                             aware(f.kickoff_utc) if f.kickoff_utc else datetime.max.replace(tzinfo=timezone.utc)))
-    rows = rows[:5000]
+        conditions.append(Competition.country.in_([s.upper() for s in countries.split(",")]))
+    # A date-only fixture sorts after all timed games on its local day. Fetch only
+    # the ordering keys up to the cap, then hydrate the requested page in one batch.
+    q = select(Fixture.id, Fixture.kickoff_utc, Fixture.match_date).join(Competition).where(*conditions)
+    timed = q.where(*exact).order_by(Fixture.kickoff_utc, Fixture.id).limit(5000)
+    dates = q.where(*dated).order_by(Fixture.match_date, Fixture.id).limit(5000)
+    keys = [(aware(t).astimezone(zone).date(), 0, t, fid) for fid, t, _ in db.execute(timed)]
+    keys.extend((day, 1, None, fid) for fid, _, day in db.execute(dates))
+    keys.sort()
+    total = min(len(keys), 5000)
+    selected = keys[:total] if favorites_only else keys[offset:min(offset + limit, total)]
+    if not selected:
+        return {"items": [], "limit": limit, "offset": offset, "total_capped": total}
+    ordered_ids = list(dict.fromkeys(key[-1] for key in selected))
+    records, leagues = {}, {}
+    # Recheck eligibility in case a refresh rescheduled a match during pagination.
+    for f, league in db.execute(select(Fixture, Competition).join(Competition).where(
+            *conditions, or_(and_(*exact), and_(*dated)), Fixture.id.in_(ordered_ids))):
+        records[f.id] = f
+        leagues[league.id] = league
+    page = [records[fid] for fid in ordered_ids if fid in records]
     if favorites_only:
-        favorites = favorite_matches(db, rows, min_win_percent, double_chance_only)
-        rows = [f for f in rows if f.id in favorites]
-    page = rows[offset:offset + limit]
+        favorites = favorite_matches(db, page, min_win_percent, double_chance_only)
+        matches = [f for f in page if f.id in favorites]
+        total = len(matches)
+        page = matches[offset:offset + limit]
+    if not page:
+        return {"items": [], "limit": limit, "offset": offset, "total_capped": total}
     ids = {i for f in page for i in (f.home_team_id, f.away_team_id)}
     clubs = {t.id: t for t in db.scalars(select(Team).where(Team.id.in_(ids)))}
-    leagues = {c.id: c for c in db.scalars(select(Competition).where(
-        Competition.id.in_({f.competition_id for f in page})))}
     picks = {}
-    if not include_preview and not favorites_only:
+    scheduled = [f.id for f in page if f.status == "scheduled"]
+    if scheduled and not include_preview and not favorites_only:
         latest = select(func.max(Prediction.id)).where(
-            Prediction.fixture_id.in_([f.id for f in page if f.status == "scheduled"])
-        ).group_by(Prediction.fixture_id)
-        picks = {p.fixture_id: p for p in db.scalars(select(Prediction).where(Prediction.id.in_(latest)))}
+            Prediction.fixture_id.in_(scheduled)).group_by(Prediction.fixture_id)
+        picks = {p.fixture_id: p for p in db.execute(select(
+            Prediction.fixture_id, Prediction.model_version, Prediction.markets).where(Prediction.id.in_(latest)))}
     items = []
-    batch = AnalysisBatch(db) if include_preview else None
+    batch = AnalysisBatch(db) if include_preview and scheduled else None
+    if batch:
+        batch.domestic_leagues(
+            (team for f in page if leagues[f.competition_id].type == "international_club"
+             and f.status == "scheduled" and f.kickoff_utc and aware(f.kickoff_utc) > batch.now
+             for team in (f.home_team_id, f.away_team_id)), batch.now)
     for f in page:
         item = fixture_dict(db, f, not include_preview, clubs=clubs, leagues=leagues, picks=picks)
         if favorites_only:
             item["favorite"] = favorites[f.id]
-        if include_preview and f.status == "scheduled" and f.kickoff_utc and aware(f.kickoff_utc) > utcnow():
-            analysis = analyze(db, f, batch, include_popular=False)
-            item["best_pick"] = analysis["markets"][0] if analysis["markets"] else None
-            comparison = analysis["comparison"]
-            item["form_last5"] = {"home": comparison["home"]["form_last5"],
-                                   "away": comparison["away"]["form_last5"]}
-            item["standing"] = {"home": comparison["home"]["standing"],
-                                "away": comparison["away"]["standing"]}
-            item["data_quality"] = analysis["features"]["model"]["quality"]
-            item["explanation"] = "Estimated from completed matches and team form."
+        if batch and f.status == "scheduled" and f.kickoff_utc and aware(f.kickoff_utc) > utcnow():
+            item.update(batch.preview(f, leagues[f.competition_id]))
         items.append(item)
-    return {"items": items, "limit": limit, "offset": offset, "total_capped": len(rows)}
+    return {"items": items, "limit": limit, "offset": offset, "total_capped": total}
 
 
 @app.get("/api/fixtures/{fixture_id}")
@@ -778,9 +872,9 @@ def fixture_markets(fixture_id: int, db: Session = Depends(session)):
 
 @app.get("/api/providers")
 def providers(db: Session = Depends(session)):
-    espn = db.scalar(select(func.max(Coverage.checked_at)).where(Coverage.provider == "espn"))
-    scores = db.scalar(select(func.max(Coverage.checked_at)).where(Coverage.provider == "365scores"))
-    recent = db.scalar(select(func.max(Coverage.checked_at)).where(Coverage.provider == "openligadb"))
+    checked = dict(db.execute(select(Coverage.provider, func.max(Coverage.checked_at))
+                              .group_by(Coverage.provider)).all())
+    espn, scores, recent = (checked.get(name) for name in ("espn", "365scores", "openligadb"))
     calls = db.scalar(select(func.coalesce(func.sum(ApiUsage.calls), 0)).where(
         ApiUsage.provider == "openligadb", ApiUsage.day == utcnow().date().isoformat())) or 0
     has_fb_data_key = bool(os.environ.get("FOOTBALL_DATA_ORG_KEY"))
@@ -861,14 +955,13 @@ def market_coverage(db: Session = Depends(session)):
 
 @app.get("/api/providers/coverage")
 def provider_coverage(db: Session = Depends(session)):
-    rows = db.scalars(select(Coverage)).all()
+    rows = db.execute(select(Coverage, Competition.name).outerjoin(Competition))
     items_out = []
-    for x in rows:
-        comp = db.get(Competition, x.competition_id)
+    for x, name in rows:
         items_out.append({
             "provider": x.provider,
             "competition_id": x.competition_id,
-            "competition_name": comp.name if comp else str(x.competition_id),
+            "competition_name": name if name is not None else str(x.competition_id),
             "season": x.season,
             "status": x.status,
             "features": x.features,
@@ -1187,9 +1280,16 @@ def _snapshot_legs(db: Session, legs: list[LegInput], existing: list[dict] | Non
     batch = batch or AnalysisBatch(db)
     now = batch.now
     identities = set()
+    pending = []
 
+    fixtures = {f.id: f for f in db.scalars(select(Fixture).where(
+        Fixture.id.in_([leg.fixture_id for leg in legs])))}
+    teams = {t for f in fixtures.values() for t in (f.home_team_id, f.away_team_id)}
+    names = dict(db.execute(select(Team.id, Team.name).where(Team.id.in_(teams))).all())
+    leagues = dict(db.execute(select(Competition.id, Competition.name).where(
+        Competition.id.in_({f.competition_id for f in fixtures.values()}))).all())
     for leg in legs:
-        f = db.get(Fixture, leg.fixture_id)
+        f = fixtures.get(leg.fixture_id)
         if not f:
             raise HTTPException(422, f"Fixture {leg.fixture_id} is unavailable")
         identity = _event_identity(f)
@@ -1235,14 +1335,14 @@ def _snapshot_legs(db: Session, legs: list[LegInput], existing: list[dict] | Non
             "odds_source": quotes.get("source") if valid_price(price) else None,
             "price": price if valid_price(price) else None,
             "bookmaker": quotes.get("provider") if quotes and valid_price(price) else None,
-            "competition_name": db.get(Competition, f.competition_id).name,
+            "competition_name": leagues[f.competition_id],
             "market_key": pick["key"],
             "market": pick["label"],
             "p_full_win": pick["p_full_win"],
             "p_push": pick["p_push"],
             "p_full_loss": pick["p_full_loss"],
-            "home_team": db.get(Team, f.home_team_id).name,
-            "away_team": db.get(Team, f.away_team_id).name,
+            "home_team": names[f.home_team_id],
+            "away_team": names[f.away_team_id],
             "kickoff_utc": aware(f.kickoff_utc).isoformat(),
             "provider": f.provider,
             "provider_asof": aware(f.fetched_at).isoformat(),
@@ -1262,11 +1362,14 @@ def _snapshot_legs(db: Session, legs: list[LegInput], existing: list[dict] | Non
             provider_asof=f.fetched_at,
         )
         db.add(prediction)
-        db.flush()
-        snapshot["prediction_id"] = prediction.id
+        pending.append((snapshot, prediction))
         out.append(snapshot)
         probabilities.append(Market(pick["key"], None, pick["p_full_win"], pick["p_push"], pick["p_full_loss"]))
 
+    if pending:
+        db.flush()
+        for snapshot, prediction in pending:
+            snapshot["prediction_id"] = prediction.id
     return out, ticket_outcomes(probabilities)["all_win"]
 
 
@@ -1275,19 +1378,29 @@ def _ticket_name(name: str) -> str:
     return {"Экспресс": "Accumulator", "Экспресс (копия)": "Accumulator (copy)"}.get(name, name)
 
 
-def _display_legs(db: Session, snapshots: list[dict]) -> list[dict]:
+def _legacy_metadata(db, snapshots):
+    legacy = [leg for leg in snapshots if "predicted_at" not in leg]
+    ids = {leg["prediction_id"] for leg in legacy if leg.get("prediction_id")}
+    predictions = {p.id: p for p in db.execute(select(
+        Prediction.id, Prediction.cutoff, Prediction.reliability).where(Prediction.id.in_(ids)))} if ids else {}
+    competitions = dict(db.execute(select(Fixture.id, Competition.name).join(Competition).where(
+        Fixture.id.in_({leg["fixture_id"] for leg in legacy}))).all()) if legacy else {}
+    return predictions, competitions
+
+
+def _display_legs(db: Session, snapshots: list[dict], *, metadata=None) -> list[dict]:
     """Read legacy metadata without rewriting immutable predictions or historical prices."""
     legs = []
     now = utcnow()
+    predictions, competitions = metadata or _legacy_metadata(db, snapshots)
     for saved in snapshots:
         leg = saved.copy()
         if "predicted_at" not in saved:
-            prediction = db.get(Prediction, leg["prediction_id"]) if leg.get("prediction_id") else None
+            prediction = predictions.get(leg.get("prediction_id"))
             leg["predicted_at"] = aware(prediction.cutoff).isoformat() if prediction else None
             leg["reliability"] = prediction.reliability if prediction else "unvalidated"
-            fixture = db.get(Fixture, leg["fixture_id"])
-            if fixture:
-                leg["competition_name"] = db.get(Competition, fixture.competition_id).name
+            if leg["fixture_id"] in competitions:
+                leg["competition_name"] = competitions[leg["fixture_id"]]
             leg["market"] = market_label(leg["market_key"])
             leg["odds_observed_at"] = leg.get("provider_asof") if valid_price(leg.get("price")) else None
         if valid_price(leg.get("price")):
@@ -1304,8 +1417,8 @@ def _display_legs(db: Session, snapshots: list[dict]) -> list[dict]:
     return legs
 
 
-def _ticket_dict(t: Ticket, db: Session) -> dict:
-    legs = _display_legs(db, t.legs)
+def _ticket_dict(t: Ticket, db: Session, *, metadata=None) -> dict:
+    legs = _display_legs(db, t.legs, metadata=metadata)
     prices = [leg.get("price") for leg in legs]
     mixed = len({leg["bookmaker"] for leg in legs if leg.get("bookmaker")}) > 1
     states = {leg["odds_status"] for leg in legs}
@@ -1340,11 +1453,24 @@ def _leg_result(leg: dict, home: int, away: int) -> str:
     return settlement(leg["market_key"], home, away)
 
 
-def _settle(db: Session, t: Ticket) -> None:
+def _settle(db: Session, *tickets: Ticket) -> None:
+    ids = {leg["fixture_id"] for t in tickets for leg in t.legs}
+    fixtures = {row.id: row for row in db.execute(select(
+        Fixture.id, Fixture.status, Fixture.data_state, Fixture.home_goals, Fixture.away_goals,
+    ).where(Fixture.id.in_(ids)))} if ids else {}
+    changed = False
+    for ticket in tickets:
+        if _settle_ticket(ticket, fixtures):
+            changed = True
+    if changed:
+        db.commit()
+
+
+def _settle_ticket(t: Ticket, fixtures: dict) -> bool:
     outcomes = []
     legs = [leg.copy() for leg in t.legs]
     for leg in legs:
-        f = db.get(Fixture, leg["fixture_id"])
+        f = fixtures.get(leg["fixture_id"])
         if not f or f.data_state == "conflict":
             outcome = "unsettled"
         elif f.status == "final" and f.home_goals is not None and f.away_goals is not None:
@@ -1360,7 +1486,8 @@ def _settle(db: Session, t: Ticket) -> None:
     if status != t.status or legs != t.legs:
         t.status = status
         t.legs = legs
-        db.commit()
+        return True
+    return False
 
 
 class GenerateInput(TicketFilters):
@@ -1540,8 +1667,9 @@ def tickets(
     q = select(Ticket)
     if archived is not None: q = q.where(Ticket.archived == archived)
     rows = db.scalars(q.order_by(Ticket.id.desc()).offset(offset).limit(limit)).all()
-    for t in rows: _settle(db, t)
-    return {"items": [_ticket_dict(t, db) for t in rows]}
+    _settle(db, *rows)
+    metadata = _legacy_metadata(db, (leg for t in rows for leg in t.legs))
+    return {"items": [_ticket_dict(t, db, metadata=metadata) for t in rows]}
 
 
 @app.get("/api/tickets/{ticket_id}")
@@ -1549,11 +1677,14 @@ def get_ticket(ticket_id: int, db: Session = Depends(session)):
     t = db.get(Ticket, ticket_id)
     if not t: raise HTTPException(404, "Accumulator not found")
     _settle(db, t)
-    out = _ticket_dict(t, db)
+    revisions = db.scalars(select(TicketRevision).where(
+        TicketRevision.ticket_id == t.id).order_by(TicketRevision.id)).all()
+    metadata = _legacy_metadata(db, (leg for entry in (t, *revisions) for leg in entry.legs))
+    out = _ticket_dict(t, db, metadata=metadata)
     out["revisions"] = [
         {"id": r.id, "created_at": aware(r.created_at).isoformat(), "name": _ticket_name(r.name),
-         "legs": _display_legs(db, r.legs), "probability_independence": r.probability_independence}
-        for r in db.scalars(select(TicketRevision).where(TicketRevision.ticket_id == t.id).order_by(TicketRevision.id))
+         "legs": _display_legs(db, r.legs, metadata=metadata), "probability_independence": r.probability_independence}
+        for r in revisions
     ]
     return out
 
@@ -1641,34 +1772,58 @@ def prediction_history(limit: int = Query(100, ge=1, le=200), offset: int = Quer
                        db: Session = Depends(session)):
     try: zone = ZoneInfo(timezone_name)
     except ZoneInfoNotFoundError: raise HTTPException(422, "Unknown time zone.")
+    # Apply the historical 5,000-prediction cap before any user filters. Keep
+    # feature snapshots out of the result and format only the visible page.
+    query = select(
+        Prediction.id, Prediction.fixture_id, Prediction.created_at, Prediction.cutoff,
+        Prediction.model_version, Prediction.markets, Prediction.reliability,
+        Fixture.competition_id, Fixture.kickoff_utc, Fixture.match_date, Fixture.schedule_precision,
+        Fixture.home_team_id, Fixture.away_team_id, Fixture.status, Fixture.data_state,
+        Fixture.home_goals, Fixture.away_goals, Competition.name.label("competition_name"),
+    ).outerjoin(Fixture, Fixture.id == Prediction.fixture_id).outerjoin(
+        Competition, Competition.id == Fixture.competition_id).order_by(Prediction.id.desc()).limit(5000)
+    page = []
+    total = 0
+    for row in db.execute(query):
+        if row.competition_id is None or not row.markets:
+            continue
+        if competition_id and row.competition_id != competition_id:
+            continue
+        key = row.markets[0]["key"]
+        if market_key and key != market_key:
+            continue
+        day = aware(row.kickoff_utc).astimezone(zone).date() if row.kickoff_utc else row.match_date
+        if date_from and (day is None or day < date_from) or date_to and (day is None or day > date_to):
+            continue
+        state = (_leg_result({"market_key": key}, row.home_goals, row.away_goals)
+                 if row.status == "final" and row.data_state != "conflict"
+                 and row.home_goals is not None and row.away_goals is not None
+                 else "void" if row.status in {"cancelled", "abandoned"} else "unsettled")
+        if outcome and state != outcome:
+            continue
+        if offset <= total < offset + limit:
+            page.append((row, day, state))
+        total += 1
+
+    team_ids = {team for row, _, _ in page for team in (row.home_team_id, row.away_team_id)}
+    names = dict(db.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids))).all()) if page else {}
     out = []
-    for p in db.scalars(select(Prediction).order_by(Prediction.id.desc()).limit(5000)):
-        f = db.get(Fixture, p.fixture_id)
-        if not f or not p.markets: continue
-        c = db.get(Competition, f.competition_id)
-        day = (aware(f.kickoff_utc).astimezone(zone).date() if f.kickoff_utc else f.match_date)
+    for p, day, state in page:
+        h, a = names.get(p.home_team_id), names.get(p.away_team_id)
         displayed = [{**m, "label": market_label(m["key"])} for m in p.markets]
         primary = displayed[0]
-        state = (_leg_result({"market_key": primary["key"]}, f.home_goals, f.away_goals)
-                 if f.status == "final" and f.data_state != "conflict" and f.home_goals is not None and f.away_goals is not None
-                 else "void" if f.status in {"cancelled", "abandoned"} else "unsettled")
-        if date_from and (day is None or day < date_from) or date_to and (day is None or day > date_to): continue
-        if competition_id and f.competition_id != competition_id: continue
-        if market_key and primary["key"] != market_key: continue
-        if outcome and state != outcome: continue
-        h, a = db.get(Team, f.home_team_id), db.get(Team, f.away_team_id)
         out.append({
             "id": p.id,
             "fixture_id": p.fixture_id,
-            "fixture_name": f"{h.name} — {a.name}" if h and a else "Match",
-            "home_team": h.name if h else None,
-            "away_team": a.name if a else None,
-            "competition_name": c.name if c else None,
-            "competition_id": f.competition_id,
-            "kickoff_utc": aware(f.kickoff_utc).isoformat() if f.kickoff_utc else None,
+            "fixture_name": f"{h} — {a}" if h is not None and a is not None else "Match",
+            "home_team": h,
+            "away_team": a,
+            "competition_name": p.competition_name,
+            "competition_id": p.competition_id,
+            "kickoff_utc": aware(p.kickoff_utc).isoformat() if p.kickoff_utc else None,
             "match_date": day.isoformat() if day else None,
-            "schedule_precision": f.schedule_precision,
-            "final_score": {"home": f.home_goals, "away": f.away_goals} if f.status == "final" else None,
+            "schedule_precision": p.schedule_precision,
+            "final_score": {"home": p.home_goals, "away": p.away_goals} if p.status == "final" else None,
             "outcome": state,
             "created_at": aware(p.created_at).isoformat(),
             "cutoff": aware(p.cutoff).isoformat(),
@@ -1680,7 +1835,7 @@ def prediction_history(limit: int = Query(100, ge=1, le=200), offset: int = Quer
             "alternatives": displayed[1:3],
             "reliability": p.reliability if p.reliability.isascii() else "unvalidated",
         })
-    return {"items": out[offset:offset + limit], "total_capped": len(out)}
+    return {"items": out, "total_capped": total}
 
 
 @app.get("/api/models")

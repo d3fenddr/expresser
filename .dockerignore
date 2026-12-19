@@ -10,6 +10,7 @@ frontend/public/crests/
 frontend/public/competitions/
 frontend/public/cups/
 frontend/src/crests-dark/
+!backend/requirements-web.txt
 !backend/requirements-prod.txt
 !backend/alembic.ini
 !backend/alembic/

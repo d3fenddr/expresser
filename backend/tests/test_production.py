@@ -111,6 +111,20 @@ def test_login_rate_limit_input_and_expiration(server, monkeypatch):
         assert login(client).status_code == 303
 
 
+def test_static_compression_preserves_authentication_and_plain_responses(server, tmp_path):
+    script = "console.log('test');" * 200
+    (tmp_path / "app.js").write_text(script, encoding="utf-8")
+    with TestClient(server, base_url=ORIGIN) as client:
+        assert client.get("/app.js").status_code == 401
+        assert login(client).status_code == 303
+        zipped = client.get("/app.js", headers={"Accept-Encoding": "gzip"})
+        plain = client.get("/app.js", headers={"Accept-Encoding": "identity"})
+        assert zipped.headers["content-encoding"] == "gzip"
+        assert "content-encoding" not in plain.headers
+        assert zipped.text == plain.text == script
+        assert "no-store" in zipped.headers["cache-control"]
+
+
 def test_origin_and_transport(server):
     with TestClient(server, base_url="http://football.example") as client:
         assert client.get("/api/health").status_code == 200

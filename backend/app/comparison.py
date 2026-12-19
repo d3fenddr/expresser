@@ -65,7 +65,7 @@ def _stats(matches: list[PastMatch | DateResult], team_id: str) -> dict:
             "total_goals_per_match": (gf + ga) / n if n else None}
 
 
-def _table(matches: list[PastMatch | DateResult], competition_id: str) -> dict[str, dict]:
+def _table(matches: list[PastMatch | DateResult], competition_id: str, *, estimate=False) -> dict[str, dict]:
     rows: dict[str, dict] = {}
     for match in matches:
         if match.competition_id != competition_id:
@@ -76,6 +76,17 @@ def _table(matches: list[PastMatch | DateResult], competition_id: str) -> dict[s
             rows[team_id]["points"] += 3 if gf > ga else 1 if gf == ga else 0
             rows[team_id]["played"] += 1
             rows[team_id]["goal_difference"] += gf - ga
+            if estimate:
+                rows[team_id]["goals_for"] = rows[team_id].get("goals_for", 0) + gf
+                rows[team_id]["goals_against"] = rows[team_id].get("goals_against", 0) + ga
+    if estimate:
+        def rank(row):
+            return row["points"], row["goal_difference"], row["goals_for"]
+
+        positions = {}
+        for i, row in enumerate(sorted(rows.values(), key=rank, reverse=True), 1):
+            row["position"] = positions.setdefault(rank(row), i)
+        return rows
     for team_id, row in rows.items():
         # Position is exact only when no other team is tied on points; league-specific
         # tiebreak rules are not inferred from result data.
@@ -138,7 +149,8 @@ def _build(history: list[PastMatch | DateResult], home_id: str, away_id: str,
 
 
 def head_to_head(history, home_id, away_id):
-    meetings = [m for m in history if {m.home_id, m.away_id} == {home_id, away_id}]
+    meetings = [m for m in history if (m.home_id == home_id and m.away_id == away_id)
+                or (m.home_id == away_id and m.away_id == home_id)]
     latest = list(reversed(meetings[-5:]))
     return {"matches": [{"kickoff_utc": m.kickoff.isoformat() if isinstance(m, PastMatch) else None,
                         "match_date": m.kickoff.date().isoformat() if isinstance(m, PastMatch) else m.match_date.isoformat(),
@@ -151,35 +163,44 @@ def head_to_head(history, home_id, away_id):
            "away_wins": sum(_score(m, away_id)[0] > _score(m, away_id)[1] for m in latest)}
 
 
-def estimated_standings(matches, team_id, *, grouped=False):
-    """Standings from known season scores, excluding unrelated parallel groups."""
+def recent_forms(matches, cutoff):
+    """Index the same chronological form used by the detailed comparison."""
+    recent = {}
+    for m in _before(matches, cutoff):
+        for team in (m.home_id, m.away_id):
+            recent.setdefault(team, []).append(m)
+    return {team: _form(rows, team) for team, rows in recent.items()}
+
+
+def estimated_table(matches, *, grouped=False):
+    """Rank each connected group independently in divisions with parallel groups."""
     if not matches:
-        return None
-    if grouped:
-        opponents = {}
-        for m in matches:
-            opponents.setdefault(m.home_id, set()).add(m.away_id)
-            opponents.setdefault(m.away_id, set()).add(m.home_id)
-        component, pending = set(), [team_id]
+        return {}
+    if not grouped:
+        return _table(matches, matches[0].competition_id, estimate=True)
+
+    opponents = {}
+    for m in matches:
+        opponents.setdefault(m.home_id, set()).add(m.away_id)
+        opponents.setdefault(m.away_id, set()).add(m.home_id)
+    groups = {}
+    for team in opponents:
+        if team in groups:
+            continue
+        pending = [team]
         while pending:
             key = pending.pop()
-            if key not in component:
-                component.add(key)
-                pending.extend(opponents.get(key, ()))
-        matches = [m for m in matches if m.home_id in component]
-    if not matches:
-        return None
-    table = _table(matches, matches[0].competition_id)
-    if team_id not in table:
-        return None
-    goals = {key: 0 for key in table}
+            if key not in groups:
+                groups[key] = team
+                pending.extend(opponents[key])
+    sections = {}
     for m in matches:
-        goals[m.home_id] += m.home_goals
-        goals[m.away_id] += m.away_goals
-    def rank(key):
-        return table[key]["points"], table[key]["goal_difference"], goals[key]
-    row = table[team_id]
-    row["position"] = 1 + sum(rank(key) > rank(team_id) for key in table)
-    row["goals_for"] = goals[team_id]
-    row["goals_against"] = goals[team_id] - row["goal_difference"]
-    return row
+        sections.setdefault(groups[m.home_id], []).append(m)
+    table = {}
+    for section in sections.values():
+        table.update(_table(section, section[0].competition_id, estimate=True))
+    return table
+
+
+def estimated_standings(matches, team_id, *, grouped=False):
+    return estimated_table(matches, grouped=grouped).get(team_id)

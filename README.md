@@ -88,7 +88,7 @@ Install Docker with Compose and Python 3.13. From a fresh clone in PowerShell, p
 ```powershell
 Copy-Item .env.example .env
 py -3.13 -m venv .venv
-.\.venv\Scripts\python -m pip install -r backend/requirements-prod.txt
+.\.venv\Scripts\python -m pip install -r backend/requirements-web.txt
 $env:PYTHONPATH = "backend"
 .\.venv\Scripts\python -m app.production password
 ```
@@ -101,6 +101,8 @@ docker compose exec web python -m alembic check
 ```
 
 Open [the local application](http://127.0.0.1:5173) and sign in. The web container runs migrations and initializes the catalog. PostgreSQL uses a named volume and listens locally on port 5434. `docker compose stop` preserves it.
+
+The default image includes the API, refresh jobs, calibration and accumulator backtests. To also run offline research commands that use SciPy and scikit-learn inside the container, build with `docker compose build --build-arg REQUIREMENTS=requirements-prod.txt web` and start with `docker compose up --no-build`. Windows development still installs the full toolset.
 
 ### Windows development
 

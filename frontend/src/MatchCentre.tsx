@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CalendarDays,
   ChevronDown,
@@ -16,9 +16,13 @@ import { api, dateInZone, items, localDayRange, matchTime, percent, query, shift
 import { readRecent, type Page, type Fixture, type Competition, type Country } from './shared'
 import { Flag, MatchCard, TeamPair, type MatchActions } from './MatchCard'
 import { Dashboard } from './Performance'
-import { Preview } from './Analysis'
 import { clubMatches } from './clubNames'
 import { FavoriteControls, storedWinPercent } from './FavoriteControls'
+
+const Preview = lazy(() => import('./Analysis').then((m) => ({ default: m.Preview })))
+const fullDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+const monthDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
 
 const defaults = { country: '', competition: '', search: '', status: '', minProbability: '', international: true }
 type Filters = typeof defaults & { market?: 'win' | 'double' | '' }
@@ -48,11 +52,11 @@ function storedFilters(prefix: string): Filters {
   return defaults
 }
 function shortDate(date: string) {
-  return new Date(date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return fullDate.format(new Date(date + 'T12:00'))
 }
 function cupDates(first: string, last: string) {
   const format = (day: string) =>
-    new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace('.', '')
+    monthDay.format(new Date(day + 'T12:00')).replace('.', '')
   if (first === last) return format(first)
   return (first.slice(0, 7) === last.slice(0, 7) ? Number(first.slice(-2)) : format(first)) + '–' + format(last)
 }
@@ -110,7 +114,8 @@ export function useSchedule(timezone: string, version: number, enabled: boolean,
   }, [sort, sortKey])
   useEffect(() => {
     if (!enabled) return
-    let active = true
+    const controller = new AbortController()
+    const { signal } = controller
     async function fetchDays() {
       setLoading(true)
       setError('')
@@ -134,22 +139,21 @@ export function useSchedule(timezone: string, version: number, enabled: boolean,
                 limit: 200,
                 offset: rows.length,
               }),
+            { signal },
           )
-          if (!active) return
+          if (signal.aborted) return
           rows.push(...data.items)
           if (!data.items.length || rows.length >= data.total_capped) break
         } while (rows.length < 5000)
         setFixtures(rows)
       } catch (e) {
-        if (active) setError(String((e as Error).message))
+        if (!signal.aborted) setError(String((e as Error).message))
       } finally {
-        if (active) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       }
     }
     void fetchDays()
-    return () => {
-      active = false
-    }
+    return () => controller.abort()
   }, [first, last, enabled, timezone, version, retry, favorites, includePreview, winPercent, doubleOnly])
   return {
     first,
@@ -157,6 +161,7 @@ export function useSchedule(timezone: string, version: number, enabled: boolean,
     from,
     to,
     today,
+    clock,
     dates,
     filters,
     setFilters,
@@ -391,42 +396,51 @@ export function MatchCentre({
     setClosed([])
   }
   const filterCount = (Object.keys(defaults) as (keyof typeof defaults)[]).filter((k) => f[k] !== defaults[k]).length
-  const probability = (row: Fixture) => (favorites ? row.favorite?.probability : row.best_pick?.p_full_win) ?? -1
-  const dayMatches = fixtures.filter(
-    (row) =>
-      (!favorites || (row.favorite && (!f.market || (row.favorite.key.startsWith('P') ? 'win' : 'double') === f.market))) &&
-      (f.international || row.competition_type === 'domestic_top' || row.competition_type === 'domestic_lower') &&
-      (!f.country || row.country === f.country) &&
-      (!f.status ||
-        (row.status === f.status &&
-          (f.status !== 'scheduled' ||
-            (!row.kickoff_utc
-              ? !!row.match_date && row.match_date >= today
-              : Date.parse(row.kickoff_utc) > Date.now())))) &&
-      (!f.minProbability || probability(row) >= Number(f.minProbability)) &&
-      (!f.search.trim() ||
-        clubMatches(row.home_team, f.search.trim()) ||
-        clubMatches(row.away_team, f.search.trim()) ||
-        row.competition_name?.toLowerCase().includes(f.search.trim().toLowerCase())),
-  )
-  const counts = new Map<number, number>()
-  for (const row of dayMatches) counts.set(row.competition_id, (counts.get(row.competition_id) || 0) + 1)
-  const rows = dayMatches.filter((row) => !f.competition || row.competition_id === Number(f.competition))
-  if (sort === 'probability') rows.sort((a, b) => probability(b) - probability(a))
-  if (sort === 'quality') rows.sort((a, b) => Number(b.data_status === 'fresh') - Number(a.data_status === 'fresh'))
-  if (sort === 'competition')
-    rows.sort((a, b) => String(a.competition_name).localeCompare(String(b.competition_name), 'en-GB'))
-  if (sort === 'reliability')
-    rows.sort(
-      (a, b) => Number(b.best_pick?.reliability === 'calibrated') - Number(a.best_pick?.reliability === 'calibrated'),
+  const { rows, dayMatches, counts, shown, lastUpdated } = useMemo(() => {
+    const search = f.search.trim()
+    const now = Date.now()
+    const probability = (row: Fixture) => (favorites ? row.favorite?.probability : row.best_pick?.p_full_win) ?? -1
+    const dayMatches = fixtures.filter(
+      (row) =>
+        (!favorites || (row.favorite && (!f.market || (row.favorite.key.startsWith('P') ? 'win' : 'double') === f.market))) &&
+        (f.international || row.competition_type === 'domestic_top' || row.competition_type === 'domestic_lower') &&
+        (!f.country || row.country === f.country) &&
+        (!f.status ||
+          (row.status === f.status &&
+            (f.status !== 'scheduled' ||
+              (!row.kickoff_utc
+                ? !!row.match_date && row.match_date >= today
+                : Date.parse(row.kickoff_utc) > now)))) &&
+        (!f.minProbability || probability(row) >= Number(f.minProbability)) &&
+        (!search ||
+          clubMatches(row.home_team, search) ||
+          clubMatches(row.away_team, search) ||
+          row.competition_name?.toLowerCase().includes(search.toLowerCase())),
     )
-  const groups = new Map<string, Fixture[]>()
-  for (const row of rows) {
-    const key = fixtureDay(row, timezone) + '/' + row.competition_id
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key)!.push(row)
-  }
-  const shown = home ? Array.from(groups).slice(0, 3) : Array.from(groups)
+    const counts = new Map<number, number>()
+    for (const row of dayMatches) counts.set(row.competition_id, (counts.get(row.competition_id) || 0) + 1)
+    const rows = dayMatches.filter((row) => !f.competition || row.competition_id === Number(f.competition))
+    if (sort === 'probability') rows.sort((a, b) => probability(b) - probability(a))
+    if (sort === 'quality') rows.sort((a, b) => Number(b.data_status === 'fresh') - Number(a.data_status === 'fresh'))
+    if (sort === 'competition')
+      rows.sort((a, b) => String(a.competition_name).localeCompare(String(b.competition_name), 'en-GB'))
+    if (sort === 'reliability')
+      rows.sort(
+        (a, b) => Number(b.best_pick?.reliability === 'calibrated') - Number(a.best_pick?.reliability === 'calibrated'),
+      )
+    const groups = new Map<string, Fixture[]>()
+    for (const row of rows) {
+      const key = fixtureDay(row, timezone) + '/' + row.competition_id
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key)!.push(row)
+    }
+    const shown = home ? Array.from(groups).slice(0, 3) : Array.from(groups)
+    const lastUpdated = rows.reduce<string | undefined>((oldest, row) => {
+      const stamp = row.last_refreshed || ''
+      return oldest === undefined || stamp < oldest ? stamp : oldest
+    }, undefined)
+    return { rows, dayMatches, counts, shown, lastUpdated }
+  }, [fixtures, favorites, f, today, sort, timezone, home, s.clock])
   const visibleRows = shown.flatMap(([key, group]) => (closed.includes(key) ? [] : home ? group.slice(0, 4) : group))
   const active = visibleRows.find((row) => row.id === selected) ?? visibleRows[0]
   const context = useRef<HTMLElement>(null)
@@ -435,12 +449,12 @@ export function MatchCentre({
   }, [active?.id])
   const current = competitions.find((c) => String(c.id) === f.competition)
   const [leagueQuery, setLeagueQuery] = useState('')
-  const domestic = countries.flatMap((country) => {
+  const domestic = useMemo(() => countries.flatMap((country) => {
     return competitions
       .filter((c) => (c.type === 'domestic_top' || c.type === 'domestic_lower') && c.country === country.code && c.provider)
       .sort((a, b) => a.code.localeCompare(b.code))
       .map((league) => ({ league, country }))
-  })
+  }), [competitions, countries])
   const leagueDate = (day: string) => day.length === 10 ? day : dateInZone(timezone, new Date(day))
   const cups = ['uefa.cl', 'uefa.el', 'uefa.ecl'].flatMap((code) => {
     const cup = competitions.find((c) => c.code === code)
@@ -449,17 +463,16 @@ export function MatchCentre({
     const last = leagueDate(cup.cup_window.last)
     return [{ cup, first, last, upcoming: cup.cup_window.upcoming }]
   })
-  const lastUpdated = rows.map((r) => r.last_refreshed || '').sort()[0]
-  function togglePanel(value: boolean) {
+  const togglePanel = useCallback((value: boolean) => {
     collapse(value)
     localStorage.setItem('centre-collapse', value ? 'yes' : 'no')
-  }
-  function choose(row: Fixture) {
+  }, [])
+  const choose = useCallback((row: Fixture) => {
     select(row.id)
     sessionStorage.setItem(selectionKey, String(row.id))
     if (!wide) setSheet('match')
     else togglePanel(false)
-  }
+  }, [wide, selectionKey, togglePanel])
   function goDate(d: string, end = d) {
     sessionStorage.removeItem(home ? 'scroll-overview' : favorites ? 'scroll-favorites' : 'scroll-matches')
     dates(d, end)
@@ -624,12 +637,14 @@ export function MatchCentre({
     </>
   )
   const preview = !s.loading && active && (
-    <Preview
-      key={active.id + ':' + version}
-      fixture={active}
-      {...{ timezone, openFixture }}
-      close={() => (wide ? togglePanel(true) : setSheet(null))}
-    />
+    <Suspense fallback={<p role="status">Loading analysis…</p>}>
+      <Preview
+        key={active.id + ':' + version}
+        fixture={active}
+        {...{ timezone, openFixture }}
+        close={() => (wide ? togglePanel(true) : setSheet(null))}
+      />
+    </Suspense>
   )
   const saved = home && <Saved openFixture={openFixture} />
   const dateLabel = from === today ? 'Today' : from === shiftDay(today, 1) ? 'Tomorrow' : null
@@ -720,7 +735,7 @@ export function MatchCentre({
                     aria-pressed={iso >= from && iso <= to}
                     onClick={() => goDate(iso)}
                   >
-                    <span>{new Date(iso + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                    <span>{weekday.format(new Date(iso + 'T12:00'))}</span>
                     <strong>{Number(iso.slice(-2))}</strong>
                   </button>
                 )
@@ -887,7 +902,7 @@ export function MatchCentre({
                         key={r.id}
                         fixture={r}
                         active={details && r.id === active?.id}
-                        onSelect={() => choose(r)}
+                        onSelect={choose}
                         {...{ timezone, openFixture }}
                       />
                     ))}

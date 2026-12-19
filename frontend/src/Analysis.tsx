@@ -45,18 +45,16 @@ function useReport(id: number | null) {
   const [version, retry] = useState(0)
   useEffect(() => {
     if (!id) return
-    let current = true
+    const controller = new AbortController()
     setError('')
-    api<Report>('/fixtures/' + id + '/analysis')
+    api<Report>('/fixtures/' + id + '/analysis', { signal: controller.signal })
       .then((v) => {
-        if (current) setData(v)
+        if (!controller.signal.aborted) setData(v)
       })
       .catch((e) => {
-        if (current) setError(e.message)
+        if (!controller.signal.aborted) setError(e.message)
       })
-    return () => {
-      current = false
-    }
+    return () => controller.abort()
   }, [id, version])
   return {
     data: data?.fixture.id === id ? data : undefined,

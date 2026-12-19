@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       proxy: demo ? undefined : { '/api': process.env.VITE_API_TARGET || 'http://127.0.0.1:8000' },
     },
     // Publish only the allowlisted assets. Private crests stay out of demo builds.
-    build: { copyPublicDir: false },
+    build: { copyPublicDir: false, assetsInlineLimit: 0 },
     plugins: [{
       name: 'expresser-public-assets',
       // Exclude the glob itself before Vite resolves or emits any private image files.

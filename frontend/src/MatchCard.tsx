@@ -1,5 +1,5 @@
 import { ChartNoAxesColumn, Earth, Trophy } from 'lucide-react'
-import { createContext, useContext, useState } from 'react'
+import { createContext, memo, useContext, useState } from 'react'
 import { kickoff, percent } from './api'
 import { clubName, monogram } from './clubNames'
 import type { Fixture } from './shared'
@@ -19,7 +19,7 @@ export function Flag({ code, competition }: { code?: string; competition?: strin
   const local: Record<string, string> = { ENG: 'gb-eng', SCO: 'gb-sct', WAL: 'gb-wls', NIR: 'gb-nir' }
   const key = code && (local[code] || code.toLowerCase())
   const src = flags['/node_modules/flag-icons/flags/4x3/' + key + '.svg']
-  return src ? <img className="flag" src={src} alt="" width="20" height="15" /> : <Earth size={18} aria-hidden="true" />
+  return src ? <img loading="lazy" className="flag" src={src} alt="" width="20" height="15" /> : <Earth size={18} aria-hidden="true" />
 }
 
 const statuses: Record<string, string> = {
@@ -86,8 +86,8 @@ export function TeamPair({ home, away }: { home?: string; away?: string }) {
   )
 }
 export type MatchActions = { openFixture: (id: number) => void }
-export const decimalOdd = (value: number) =>
-  new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+const decimal = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const decimalOdd = (value: number) => decimal.format(value)
 
 const marketStates: Record<string, string> = {
   disabled: 'Market data disabled', closed: 'Pre-match prices closed', not_covered: 'Market not covered by this feed',
@@ -139,9 +139,9 @@ type RowProps = {
   fixture: Fixture
   timezone: string
   active: boolean
-  onSelect: () => void
+  onSelect: (fixture: Fixture) => void
 }
-export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture }: RowProps) {
+export const MatchCard = memo(function MatchCard({ fixture: f, timezone, active, onSelect, openFixture }: RowProps) {
   const time = kickoff(f.kickoff_utc, f.schedule_precision, timezone)
   const home = clubName(f.home_team) || 'Home'
   const away = clubName(f.away_team) || 'Away'
@@ -149,7 +149,7 @@ export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture 
   const favoriteHome = f.favorite?.key === 'P1' || f.favorite?.key === '1X'
   return (
     <article className={'match-card' + (active ? ' selected' : '')}>
-      <button className="match-select" onClick={onSelect} aria-pressed={active} title={statusName(f)}>
+      <button className="match-select" onClick={() => onSelect(f)} aria-pressed={active} title={statusName(f)}>
         <span className="row-time">
           {time ? <time dateTime={f.kickoff_utc}>{time}</time> : <>Time TBC</>}
           {f.favorite && score(f) && <small title="Full time">{score(f)}</small>}
@@ -188,4 +188,4 @@ export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture 
       </button>
     </article>
   )
-}
+})

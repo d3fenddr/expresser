@@ -16,6 +16,7 @@ from time import monotonic
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -184,7 +185,8 @@ def create_app(api: FastAPI, assets: Path) -> FastAPI:
         return response
 
     server.include_router(api.router)
-    server.mount("/", StaticFiles(directory=assets, html=True, check_dir=False), name="web")
+    static = StaticFiles(directory=assets, html=True, check_dir=False)
+    server.mount("/", GZipMiddleware(static, minimum_size=1024, compresslevel=4), name="web")
     return server
 
 

@@ -128,11 +128,7 @@ def _observe_odds(db, run, fixture, row, now):
         ))
 
 
-def _team(db: Session, provider: str, source_id: str, name: str, kind: str, country: str | None) -> int:
-    mapping = db.scalar(select(ProviderId).where(ProviderId.provider == provider,
-        ProviderId.entity_type == "team", ProviderId.source_id == source_id))
-    if mapping:
-        return mapping.canonical_id
+def _register_team(db: Session, provider: str, source_id: str, name: str, kind: str, country: str | None) -> int:
     team = db.scalar(select(Team).join(TeamAlias, TeamAlias.canonical_team_id == Team.id).where(
         Team.kind == kind, TeamAlias.provider == provider, TeamAlias.alias == name))
     if team is None and provider == "openfootball" and name in CREST_IDS:
@@ -148,12 +144,21 @@ def _team(db: Session, provider: str, source_id: str, name: str, kind: str, coun
     return team.id
 
 
+def _team_keys(records):
+    return {r[key] for r in records for key in ("home_id", "away_id")}
+
+
+def _team_mappings(db, provider, records):
+    return dict(db.execute(select(ProviderId.source_id, ProviderId.canonical_id).where(
+        ProviderId.provider == provider, ProviderId.entity_type == "team",
+        ProviderId.source_id.in_(_team_keys(records)))).all())
+
+
 def _espn_index(db, competition, season, records):
     """Keep existing ticket/fixture ids. Never join on a fuzzy name or on the date alone."""
-    teams = {t.id: t for t in db.scalars(select(Team))}
+    teams = {t.id: t for t in db.execute(select(Team.id, Team.name, Team.kind))}
     by_name = {t.name: t.id for t in teams.values() if t.kind == "club"}
-    mapped = {m.source_id: m.canonical_id for m in db.scalars(select(ProviderId).where(
-        ProviderId.provider == "espn", ProviderId.entity_type == "team"))}
+    mapped = _team_mappings(db, "espn", records)
     for row in records:
         for role in ("home", "away"):
             key = row[f"{role}_id"]
@@ -206,9 +211,12 @@ def _espn_index(db, competition, season, records):
 def _scores_index(db, competition, records):
     # Load once per league instead of three selects per fixture.
     mapped, espn = {}, {}
+    keys = _team_keys(records)
+    keys |= {ESPN_CLUBS[key] for key in keys if key in ESPN_CLUBS}
     for provider, key, team_id in db.execute(select(
             ProviderId.provider, ProviderId.source_id, ProviderId.canonical_id
-    ).where(ProviderId.entity_type == "team", ProviderId.provider.in_(["espn", "365scores"]))):
+    ).where(ProviderId.entity_type == "team", ProviderId.provider.in_(["espn", "365scores"]),
+            ProviderId.source_id.in_(keys))):
         (espn if provider == "espn" else mapped)[key] = team_id
     for row in records:
         for side in ("home", "away"):
@@ -267,10 +275,20 @@ def ingest_matches(db: Session, run: IngestionRun, competition: Competition,
         team_ids, fixtures, ambiguous, verified_pairs = _espn_index(db, competition, season, records)
     elif provider == "365scores":
         team_ids, fixtures = _scores_index(db, competition, records)
+    else:
+        team_ids = _team_mappings(db, provider, records)
+        fixtures = {f.source_id: f for f in db.scalars(select(Fixture).where(
+            Fixture.provider == provider, Fixture.source_id.in_(ids)))}
 
+    # Duplicate detection is competition-wide, but an unchanged historical event
+    # outside this import's exact timestamps and dates cannot share an event key.
+    kickoffs = {_parse_utc(r["kickoff_utc"]) for r in records if not r.get("date_only")}
+    dates = {date.fromisoformat(r["match_date"]) for r in records if r.get("date_only")}
     by_event = {
         _event_key(f.home_team_id, f.away_team_id, f.kickoff_utc, f.match_date): f
-        for f in db.scalars(select(Fixture).where(Fixture.competition_id == competition.id))
+        for f in db.scalars(select(Fixture).where(
+            Fixture.competition_id == competition.id,
+            (Fixture.kickoff_utc.in_(kickoffs) | Fixture.match_date.in_(dates))))
     }
     accepted = []
     for row in records:
@@ -286,21 +304,21 @@ def ingest_matches(db: Session, run: IngestionRun, competition: Competition,
         if status not in {"final", "live"}:
             hg = ag = None
         home_source, away_source = row["home_id"], row["away_id"]
-        if provider in {"espn", "365scores"}:
-            if provider == "espn" and source_id in ambiguous:
-                counts["conflicts"] += 1
-                continue
-            home_id, away_id = team_ids[home_source], team_ids[away_source]
-            fixture = fixtures.get(source_id)
-            if (provider == "espn" and fixture
-                    and verified_pairs.get(source_id) == (home_source, away_source)):
-                # Old seasons sometimes have their own team IDs for a reviewed alias.
-                home_id, away_id = fixture.home_team_id, fixture.away_team_id
-        else:
+        if provider == "espn" and source_id in ambiguous:
+            counts["conflicts"] += 1
+            continue
+        if provider not in {"espn", "365scores"}:
             nations = EURO_2024_COUNTRIES if provider == "openligadb" and competition.code == "uefa.euro" else {}
-            home_id = _team(db, provider, home_source, row["home_name"], kind, nations.get(home_source, competition.country))
-            away_id = _team(db, provider, away_source, row["away_name"], kind, nations.get(away_source, competition.country))
-            fixture = db.scalar(select(Fixture).where(Fixture.provider == provider, Fixture.source_id == source_id))
+            for role, key in (("home", home_source), ("away", away_source)):
+                if key not in team_ids:
+                    team_ids[key] = _register_team(db, provider, key, row[role + "_name"], kind,
+                                                   nations.get(key, competition.country))
+        home_id, away_id = team_ids[home_source], team_ids[away_source]
+        fixture = fixtures.get(source_id)
+        if (provider == "espn" and fixture
+                and verified_pairs.get(source_id) == (home_source, away_source)):
+            # Old seasons sometimes have their own team IDs for a reviewed alias.
+            home_id, away_id = fixture.home_team_id, fixture.away_team_id
         if home_id == away_id:
             counts["conflicts"] += 1
             continue
