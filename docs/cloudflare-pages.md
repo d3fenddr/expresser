@@ -2,9 +2,25 @@
 
 The demo uses fictional clubs, fixtures and results, along with hand-authored probability samples and illustrative performance figures. Dates follow the visitor’s time zone, and the sample calendar works for past and future dates. Theme, time zone, accumulator presets and saved accumulators are stored in the visitor’s browser. Team badges use initials and country flags come from the bundled flag-icons package.
 
-## Deploy from GitHub
+## Local preview
 
-In Cloudflare’s **Workers & Pages** dashboard, create a **Pages** project using **Import an existing Git repository**. Connect [d3fenddr/expresser](https://github.com/d3fenddr/expresser) and use these settings. [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/)
+Use Node.js 24 and npm at the repository root. Run `npm --prefix frontend ci` first on a fresh checkout. Reserve `.tmp/demo-dist` for this build. Vite empties that directory each time.
+
+```powershell
+$oldDemo = $env:VITE_DEMO_MODE
+try {
+    $env:VITE_DEMO_MODE = 'true'
+    npm --prefix frontend run build -- --outDir ../.tmp/demo-dist --emptyOutDir
+    if ($LASTEXITCODE) { throw 'Demo build failed' }
+} finally { $env:VITE_DEMO_MODE = $oldDemo }
+npm --prefix frontend run preview -- --outDir ../.tmp/demo-dist
+```
+
+Open the URL printed by Vite. Check the demo label and a match analysis. Stop the preview with Ctrl+C. To verify the Pages response policy as well, run the [compiled demo test](development.md#local-checks).
+
+## Pages build settings
+
+Use the following settings for [the repository](https://github.com/d3fenddr/expresser). Set the variables for both production and previews. Keep database credentials, provider keys and local artwork out of the build.
 
 | Setting | Value |
 | --- | --- |
@@ -16,35 +32,10 @@ In Cloudflare’s **Workers & Pages** dashboard, create a **Pages** project usin
 | Build variable | `VITE_DEMO_MODE=true` |
 | Build variable | `NODE_VERSION=24.16.0` |
 
-Set the variables for production and any enabled preview deployments. The build copies the Pages `_headers` file into `dist` and restricts browser connections through its Content Security Policy. The site uses static assets on the free Pages plan. The deployment takes only the configured output directory. [Build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Custom headers](https://developers.cloudflare.com/pages/configuration/headers/)
-
-After deployment, open the generated Pages URL. Check the **Demo Mode** label, then open a match analysis and build an accumulator. Add the verified URL to the README’s Live Demo section.
+The [Vite configuration](../frontend/vite.config.ts) excludes local crests even when `VITE_LOCAL_CRESTS=true`. The demo output contains `index.html`, `assets/`, `licenses/`, `mark.svg` and [`_headers`](../frontend/demo-pages.headers). The policy blocks browser connections with `connect-src 'none'`. Publish only the demo output directory. [Build settings](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Response headers](https://developers.cloudflare.com/pages/configuration/headers/)
 
 ## Verify and roll back production
 
-A merge into `main` triggers the existing production build. Verify the Cloudflare Pages result for the exact `main` commit before testing the [production site](https://expresser.pages.dev/). Open Settings and check that **Data & model status** identifies illustrative probabilities. Check match analysis, the accumulator and performance on desktop and mobile. [Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+Check the deployed commit against the intended `main` revision. On [the demo](https://expresser.pages.dev/), confirm the demo label and illustrative model status in Settings. Open a match, build an accumulator and inspect performance at desktop and mobile widths. Verify that the browser makes no API calls.
 
-To recover the site immediately, open **Workers & Pages → expresser → Deployments**, find the last known-good **production** deployment, then select **⋯ → Rollback to this deployment** and verify the production URL again. Record the reverted revision before the next Git deployment. [Cloudflare Pages rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)
-
-To align Git with the rollback, use a new branch from `origin/main` and revert the release merge through a pull request. Set `$ReleaseMerge` to the merge SHA shown on the release PR.
-
-```powershell
-git fetch origin
-git switch -c codex/revert-expresser-release origin/main
-git revert -m 1 $ReleaseMerge
-git push -u origin codex/revert-expresser-release
-gh pr create --base main --fill
-```
-
-Merge the revert after its required checks pass and verify the resulting deployment. Pages releases and rollbacks have no access to the local research databases.
-
-## Build and preview locally
-
-```sh
-cd frontend
-npm ci
-VITE_DEMO_MODE=true npm run build
-npm run preview
-```
-
-In PowerShell, set `$env:VITE_DEMO_MODE = 'true'` before running `npm run build`. Open the local preview URL printed by the command. The normal frontend build uses `npm run build` with the demo variable unset or set to `false`.
+If those checks fail, select the last verified production deployment and follow the [Pages rollback procedure](https://developers.cloudflare.com/pages/configuration/rollbacks/). Recheck the site and record the revision. Correct or revert the source change before the next deployment. The private web service, PostgreSQL data and research collector have independent release cycles.

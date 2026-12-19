@@ -103,7 +103,7 @@ The ledger keys an immutable observation by fixture, scheduled kickoff and horiz
 Use an authorized PostgreSQL snapshot and a separate Python 3.13 research environment. The evaluator reads PostgreSQL in a read-only transaction. The files below contain aggregate output. Keep private source rows and caches outside Git.
 
 ```powershell
-python -m venv .venv-research
+py -3.13 -m venv .venv-research
 $py = ".\.venv-research\Scripts\python.exe"
 & $py -m pip install -r backend/requirements.txt -r backend/requirements-research.txt
 & $py -m pip install --no-deps --only-binary=:all: penaltyblog==1.13.2
@@ -116,6 +116,6 @@ $env:PYTHONPATH = "backend"
 & $py -m pytest backend/tests/test_engine_research.py backend/tests/test_observations.py -q
 ```
 
-Back up the backend database before applying Alembic revision `af302f886e11`. Schedule `python -m app.observations capture` every 30 minutes against the current authorized feed. This command reads existing data and makes no provider calls. Run `python -m app.observations evaluate` to track outcomes. For application rollback, pause capture and retain the expanded ledger and its immutable rows. The migration refuses downgrade once it would make newer observations incompatible with the old key. [Operator instructions](../deployment.md)
+Use the [current migration checks](../development.md#database-checks) and back up the database before upgrading. Revision `af302f886e11` introduced the horizon key. Schedule `python -m app.observations capture` every 30 minutes against the current authorized feed. This command reads existing data and makes no provider calls. Run `python -m app.observations evaluate` to track outcomes. For application rollback, pause capture and retain the expanded ledger and its immutable rows. The migration refuses downgrade once it would make newer observations incompatible with the old key. [Operator instructions](../deployment.md)
 
 V3 remains the serving model and no research fitting occurs on a request. Cloudflare Pages continues to serve its separate browser-only synthetic demo.

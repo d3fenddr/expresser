@@ -1,16 +1,21 @@
 # Model selection and validation
 
-[Follow-up Penaltyblog tournament and prospective horizon tracking](engine-tournament.md)
+[Documentation](../README.md) · [Reproduction](#reproduce) · [Private collector](../phase4-operations.md)
 
-[Phase 1 football data engine](data-engine-phase1.md) · [Phase 2 handoff](phase2-handoff.md)
+**Decision** · Retain `class-poisson-v3`. No alternative cleared the development rule and no additional league correction earned activation. The reporting period had already been inspected. Prospective performance requires independent forecasts recorded before kickoff.
 
-[Phase 2 probability research](phase2-experiment-report.md) · [Promotion decision and shadow workflow](phase2-promotion-decision.md)
+## Study index
 
-[Phase 3 adaptive engine](phase3-adaptive-engine.md) · [Prospective study](phase3-prospective-protocol.md) · [Experiment report](phase3-experiment-report.md)
+| Study | Method and decision | Evidence |
+| --- | --- | --- |
+| Results-only replay | [17 model comparison](#comparison) · [Reliability](#reliability-and-coherence) | [Benchmark](../../backend/app/benchmark.json) · [Development](development.json) · [Calibration](calibration.json) |
+| Earlier baselines | [History and prices](#baseline-reconciliation-and-prices) · [Accumulators](#accumulators) | [Local](v3-local.json) · [Archive](v3-archive.json) · [Legacy tickets](legacy-accumulators.json) · [Current replay](accumulators.json) |
+| Penaltyblog tournament | [Protocol](engine-protocol.md) · [Results and horizons](engine-tournament.md) | [Aggregate scores](engine-tournament.json) · [Calibration chart](../assets/engine-calibration.svg) |
+| Phase 1 data engine | [Sources, schema and export](data-engine-phase1.md) | [Application snapshots](../SOURCES.md#historical-coverage) · Private event cache |
+| Phase 2 probability models | [Frozen protocol](phase2-methodology.md) · [Experiment and decision](phase2-experiment-report.md) | [Data audit](phase2-data-audit.md) · Private model and ledger |
+| Phase 3 adaptive forecast | [Methodology](phase3-methodology.md) · [Experiment and decision](phase3-experiment-report.md) | [Source review](phase3-data-sources.md) · [Prospective protocol](phase3-prospective-protocol.md) |
 
-[Prospective collector and strict evidence intake](../phase4-operations.md) · [Phase 4 release record](../phase4-completion.md)
-
-**Decision** · Retain `class-poisson-v3` with its current parameters. No alternative cleared the development rule. No additional league correction earned activation. A report from an already inspected period cannot certify an improvement on future matches.
+The checked-in reports describe specific historical runs. A new database has different coverage. Follow the [source policy](../SOURCES.md#sources-and-rights) and keep raw observations, licensed exports, registrations and fitted weights private.
 
 ## Chronology
 
@@ -62,7 +67,7 @@ The retained model's weekly 95% log-loss interval was [1.025186, 1.050619]. Pool
 - **Strength.** Opponent-adjusted scoring innovations update log attack and defensive weakness. Bounded updates limit outliers. League rates decay with a 365-day half-life and separate prior weights for pace and home advantage. Team half-life is 440 days. A club moving within the same country can carry prior strength from the preceding season, adjusted for the division gap and shrunk with limited history. The entrant penalty adapts to previous completed seasons. The league-only and reduced-transfer variants test this assumption.
 - **Sensitivity.** A separate [27-point search](development.json) crossed team half-lives of 220, 440 and 660 days with learning multipliers of 0.6, 0.8 and 1.0 and three division-transfer settings. On the 5,020 earlier forecasts, 660 days, 0.6 and reduced transfer minimized log loss. On the 3,562 validation matches loss fell from 1.030529 to 1.030236, but ECE rose from 0.003641 to 0.006149 and the paired interval was [−0.001586, 0.000957]. The search excluded the reporting period entirely.
 - **Goal distributions.** Compare independent scores, a shared Poisson component up to 0.08 goals, negative binomial dispersion 0.06 and a regularized adjustment to pace, advantage, strength contrast and low-score dependence. Development Pearson dispersion was 0.9223 home and 0.94002 away. This sample gave little reason to increase variance.
-- **Ratings and pooling.** Dynamic Elo uses goal margins, inactivity decay and a home offset. Adaptive Elo varies the update with effective experience. These are league-local alternatives. They do not implement full Glicko uncertainty. The constrained blend fit a 22.8288% Elo weight on previous forecasts. Shrunk team and league estimates are computationally inexpensive. Full Bayesian inference and Glicko remain untested. Sparse linked seasons and missing historical observation times limit their validation.
+- **Ratings and pooling.** Dynamic Elo uses goal margins, inactivity decay and a home offset. Adaptive Elo varies the update with effective experience. These are league-local alternatives. They do not implement full Glicko uncertainty. The constrained blend fit a 22.8288% Elo weight on previous forecasts. Shrunk team and league estimates are computationally inexpensive. This replay omitted full Bayesian inference and Glicko. The [later Bayesian pilot](engine-tournament.md#evaluation) failed its convergence gate. Sparse linked seasons and missing historical observation times limit their validation.
 - **Feature ablation.** Histogram gradient boosting used team rates, league priors, history weights, counts and transition flags. Adding capped within-league rest days barely moved loss and worsened calibration. Neither version justified adopting a boosted model or installing additional frameworks. Reliable pre-match xG, shot, lineup, injury and squad histories were unavailable. Head-to-head results remain descriptive.
 - **Calibration.** Temperature scaling, regularized Platt and beta transforms, isotonic regression and score-grid correction used the early partition. Outcome transforms redistribute mass within each 1X2 region. The separate [league checks](calibration.json) use chronological splits with minimum sizes 350/150/50. They require at least eight weeks, credible paired improvement over the raw model, gains over league frequencies and bounded per-outcome error. All five failed. The league ECE averages per-outcome errors and differs from pooled benchmark ECE.
 
@@ -72,7 +77,7 @@ Weekly intervals resample 2,000 whole ISO weeks with replacement using seed 1215
 
 | History rule, same v3 reporting window | Coverage | Accuracy | Log loss |
 | --- | ---: | ---: | ---: |
-| All | 2,967 / 2,967 | 46.82% | 1.037880 |
+| All | 2,967 / 2,967 | 46.81% | 1.037880 |
 | Both teams have effective weight ≥8 and competition has ≥40 results | 2,260 / 2,967 | 48.58% | 1.026782 |
 | Limited history | 707 / 2,967 | 41.16% | 1.073355 |
 
@@ -106,15 +111,16 @@ Across 417 combinations, 281 won and 136 lost. The mean product was 64.55% and t
 
 ## Reproduce
 
-Use an authorized, migrated snapshot with the same fixture identities, clock fields and historical coverage. No database or raw price files are bundled. From PowerShell after Windows setup, write fresh outputs outside the source tree.
+Use an authorized, migrated snapshot with the same fixture identities, clock fields and historical coverage. No database or raw price files are bundled. From PowerShell after Windows setup, write fresh outputs to an unused, ignored directory.
 
 ```powershell
 . .\scripts\load-env.ps1
 $env:PYTHONPATH = "backend"
 $py = ".\.venv\Scripts\python.exe"
-New-Item -ItemType Directory -Force .tmp/replay
+if (Test-Path .tmp/replay) { throw 'Choose a new replay directory.' }
+New-Item -ItemType Directory .tmp/replay -ErrorAction Stop
 & $py -m app.class_audit --output .tmp/replay/v3-local.json
-& $py -m app.development > .tmp/replay/development.json
+& $py -m app.development | Set-Content -Encoding utf8 .tmp/replay/development.json
 & $py -m app.benchmark --output .tmp/replay/benchmark.json
 & $py scripts/report.py .tmp/replay
 & $py -m app.observations evaluate

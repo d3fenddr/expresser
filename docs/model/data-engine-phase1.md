@@ -58,4 +58,63 @@ The normalized archive includes team and player source identifiers and formation
 
 `independent-features.jsonl` is one row per fixture, profile and horizon, with explicit football fields and provenance clocks. `market-features.jsonl` contains quote details, arithmetic mean no-vig 1X2 probabilities, overround, age, movement from the first observed quote and disagreement when multiple quotes qualify. Join market and independent data on `fixture`, `profile`, `horizon_hours` and `cutoff_utc` only. `targets.jsonl` is one row per eligible fixture, with regulation score, total goals, 1X2, all three double-chance indicators and three Over/Under labels. Under is the complement for half-goal lines. Label clocks record local availability and the optional retrospective release assumption for chronological fold boundaries. `manifest.json` records schema revision, as-of, source versions, coverage and SHA-256 hashes.
 
-[Phase 2 handoff and reproduction commands](phase2-handoff.md)
+## Local artifacts
+
+Paths below are relative to the repository root. Source data and model inputs stay under the ignored `.tmp` directory. The public repository contains code, tests and documentation.
+
+| Artifact | Location |
+| --- | --- |
+| Pinned manifests and source agreement | `.tmp/phase1-statsbomb/` |
+| Verified raw event cache | `.tmp/phase1/events/` |
+| Per-object cache status | `.tmp/phase1/fetch-report.json` |
+| Counts and fixture-level quarantine reasons | `.tmp/phase1/import-report.json` |
+| Normalized observation and fixture store | `.tmp/phase1/research-v1.sqlite` |
+| Football-only inputs by horizon | `.tmp/phase1/dataset-v1/independent-features.jsonl` |
+| Market-only inputs and prices by horizon | `.tmp/phase1/dataset-v1/market-features.jsonl` |
+| Regulation scores and supervised labels | `.tmp/phase1/dataset-v1/targets.jsonl` |
+| Real coverage, schema, as-of and artifact hashes | `.tmp/phase1/dataset-v1/manifest.json` |
+| Private 24-hour exploratory statistics | `.tmp/phase1/diagnostics.json` |
+| Read-only owner linkage and quote inventory, when database is reachable | `.tmp/phase1/owner-audit.json` |
+| Completed run with measured counts, diagnostics and verification | `.tmp/phase1/phase2-handoff.md` |
+| Existing production model and prior replay | `backend/app/analytics/`, `backend/app/benchmark.json`, `docs/model/engine-tournament.md` |
+
+Record the code revision with `git rev-parse HEAD` and retain the export manifest alongside Phase 2 experiment metadata. The pinned data revision is `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`. The private manifest is the record of actual fixture, xG, lineup and receipt coverage. Plan for retrospective fixtures and sparse strict rows unless independently timestamped future coverage has accumulated.
+
+## Reproduce or resume
+
+Run from the repository root with Git, Python 3.13, and the project's existing Python environment. For an approved initial download, create the cache only if it is absent. Reserve several gigabytes for events.
+
+```powershell
+$revision = '4b73468fc5b0f1950f9f66fada70ad3a4f9327cb'
+$archive = '.tmp/phase1-statsbomb'
+if (Test-Path $archive) { throw 'Verify the existing cache before resuming.' }
+git init $archive
+git -C $archive remote add origin https://github.com/hudl/open-data.git
+git -C $archive fetch --depth=1 --filter=blob:none origin $revision
+git -C $archive sparse-checkout set --no-cone '/data/matches/' '/data/competitions.json' '/LICENSE.pdf' '/README.md'
+git -C $archive checkout --detach FETCH_HEAD
+```
+
+Recover a partially completed download or import by repeating the following commands. The fetcher verifies cached bytes against Git blob IDs before reusing them, respects access errors and rate-limit instructions, and writes each complete object atomically. The importer commits each fixture independently and retains earlier valid evidence if a file is missing or malformed. Commands accept a repeatable `--season COMPETITION:SEASON` override. Use the same season and revision selection for fetch and import. A completed export directory is immutable. Choose a new output directory for a new run. Pass the previously recorded `--as-of` to reproduce an export from the same database state. To change the window defaults, set `--form-short`, `--form-long` and `--form-half-life-days` when exporting.
+
+```powershell
+$env:PYTHONPATH = 'backend'
+$python = '.venv/Scripts/python.exe'
+& $python -m app.analytics.research_cli fetch-statsbomb --archive .tmp/phase1-statsbomb --events .tmp/phase1/events --report .tmp/phase1/fetch-report.json
+& $python -m app.analytics.research_cli import-statsbomb --archive .tmp/phase1-statsbomb --events .tmp/phase1/events --database .tmp/phase1/research-v1.sqlite --report .tmp/phase1/import-report.json
+& $python -m app.analytics.research_cli export --database .tmp/phase1/research-v1.sqlite --output .tmp/phase1/dataset-v1
+& $python -m app.analytics.research_cli inspect --dataset .tmp/phase1/dataset-v1 --report .tmp/phase1/diagnostics.json
+```
+
+For an owner-side audit, load the existing private PostgreSQL connection in the same PowerShell session.
+
+```powershell
+. .\scripts\load-env.ps1
+& $python -m app.analytics.research_cli audit-owner --database .tmp/phase1/research-v1.sqlite --report .tmp/phase1/owner-audit.json
+```
+
+The audit uses a PostgreSQL read-only transaction. It returns aggregate counts and a private linkage file. The application database continues to own fixture IDs and raw odds. The audit does not copy raw odds or admit owner schedule and result snapshots to the training set.
+
+Use `capture-receipt --database .tmp/phase1/research-v1.sqlite --input .tmp/phase1/receipt.json` for one authorized observation as it arrives. A receipt includes `fixture` with `provider`, `source_id`, `competition_key`, `season_key`, `home_key` and `away_key`, plus `kind`, `source`, `source_id`, `version`, `license_class`, an explicit-offset `effective_at` and `payload`. Supply `issued_at` for weather and actual publication clocks when known. Keep quote record IDs stable for a quote stream, and send an explicit withdrawal when the quote is withdrawn. Lineup records use the research team key and a predicted or confirmed status with eleven player IDs. A verified result supplies `match_date`, `score`, `regulation_score`, `actual_kickoff_utc` and a final effective time. Local capture time controls eligibility. Automated adapters should use licensed sources and write each capture immediately.
+
+Run `& $python -m pytest backend/tests/test_football_research.py` before using a new export for the [Phase 2 experiment](phase2-experiment-report.md). Keep prior manifests and exports intact for comparison.
