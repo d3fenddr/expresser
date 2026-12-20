@@ -1615,9 +1615,6 @@ body:has(dialog[open]) {
 .standings-scroll:focus-visible {
   outline-offset: -2px;
 }
-.league-rows tbody tr[data-side] {
-  background: var(--hover, var(--line));
-}
 .league-rows table {
   border-collapse: collapse;
   width: 100%;
@@ -1638,6 +1635,13 @@ body:has(dialog[open]) {
 }
 .league-rows tbody tr {
   border-top: 1px solid var(--line);
+}
+.league-rows tbody tr[data-side] > :is(td, th) {
+  background: var(--selected);
+  color: var(--ink);
+}
+.league-rows tbody tr[data-side] > :first-child {
+  box-shadow: inset 3px 0 var(--accent);
 }
 .league-rows thead th, .league-rows small, .compact-h2h small {
   font-weight: 500;
