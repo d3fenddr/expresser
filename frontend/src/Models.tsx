@@ -331,7 +331,6 @@ function SimulationResults({ report, timezone }: { report: Simulation; timezone:
 const rateWidth = (value: number) => `${Math.max(0, Math.min(1, value)) * 100}%`
 
 type Props = {
-  hasCalibratedModel: boolean
   onModelChange: () => void
   showError: (cause: unknown) => void
   setMessage: (msg: string) => void
@@ -344,7 +343,7 @@ const actions = {
   rollback: '/models/rollback',
 }
 
-export function Models({ hasCalibratedModel, onModelChange, showError, setMessage, timezone }: Props) {
+export function Models({ onModelChange, showError, setMessage, timezone }: Props) {
   const [versions, setVersions] = useState<Version[]>()
   const [reports, setReports] = useState<Evaluation[]>()
   const [simulation, setSimulation] = useState<Simulation>()
@@ -413,7 +412,7 @@ export function Models({ hasCalibratedModel, onModelChange, showError, setMessag
       {failed ? 'No data.' : 'Loading report…'}
     </p>
   )
-  const calibrated = versions?.some((row) => row.promoted) ?? hasCalibratedModel
+  const calibrated = versions?.some((row) => row.promoted)
   return (
     <>
       <h2>Model performance</h2>

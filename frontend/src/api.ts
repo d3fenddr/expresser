@@ -59,8 +59,26 @@ export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+// Only retain the current zone for each format. Invalid zones still throw.
+function zonedFormatter(locale: string, options: Intl.DateTimeFormatOptions) {
+  let lastZone: string | undefined
+  let formatter: Intl.DateTimeFormat | undefined
+  return (timeZone: string) => {
+    if (!formatter || lastZone !== timeZone) {
+      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone })
+      lastZone = timeZone
+    }
+    return formatter
+  }
+}
+
+const calendarFor = zonedFormatter('sv-SE', {})
+const timeFor = zonedFormatter('en-GB', { timeStyle: 'short' })
+const timestampFor = zonedFormatter('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+const dateOnly = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
+
 export function dateInZone(timezone: string, date = new Date()): string {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(date)
+  return calendarFor(timezone).format(date)
 }
 
 export function shiftDay(iso: string, offset: number) {
@@ -71,7 +89,7 @@ export function shiftDay(iso: string, offset: number) {
 }
 
 export function localDayRange(from: string, to: string, timezone = browserTimezone()) {
-  const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone })
+  const calendar = calendarFor(timezone)
   // Locate each local midnight independently, including DST transitions at midnight.
   function boundary(iso: string) {
     const utcMidnight = Date.parse(iso + 'T00:00:00Z')
@@ -93,7 +111,7 @@ export function localDayRange(from: string, to: string, timezone = browserTimezo
 export function kickoff(value: string | undefined, precision: string | undefined, timezone: string) {
   if (!value || precision === 'date_only' || !/(Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value)))
     return null
-  return new Intl.DateTimeFormat('en-GB', { timeZone: timezone, timeStyle: 'short' }).format(new Date(value))
+  return timeFor(timezone).format(new Date(value))
 }
 
 export function utc(value: string | undefined, timezone = browserTimezone()): string {
@@ -101,7 +119,7 @@ export function utc(value: string | undefined, timezone = browserTimezone()): st
   if (!/(Z|[+-]\d{2}:\d{2})$/.test(value)) return 'Time TBC'
   const date = new Date(value)
   if (Number.isNaN(date.valueOf())) return 'Time TBC'
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(date)
+  return timestampFor(timezone).format(date)
 }
 
 export function matchTime(
@@ -113,7 +131,7 @@ export function matchTime(
   if (precision === 'date_only' || !value) {
     if (!matchDate || !/^\d{4}-\d{2}-\d{2}$/.test(matchDate)) return 'Date TBC'
     const [year, month, day] = matchDate.split('-').map(Number)
-    return `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(year, month - 1, day))}, time TBC`
+    return `${dateOnly.format(Date.UTC(year, month - 1, day))}, time TBC`
   }
   return utc(value, timezone)
 }

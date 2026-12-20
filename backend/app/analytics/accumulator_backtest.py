@@ -13,7 +13,6 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from math import prod
 
-import numpy as np
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -98,6 +97,8 @@ def _block_intervals(rows):
     empty = {"blocks": len(blocks), "ci_95": None, "gap_ci_95": None}
     if len(blocks) < 8:
         return empty
+    import numpy as np
+
     data = np.array(list(blocks.values()))
     if data[:, 1].sum() in (0, data[:, 0].sum()):
         return empty
@@ -316,7 +317,8 @@ def run_accumulator_backtest(
     if start + step > end:
         return {**report, "error": "No complete forecast window after the warm-up period"}
 
-    teams = dict(db.execute(select(Team.id, Team.name)).all())
+    participants = {team for f in exact for team in (f.home_team_id, f.away_team_id)}
+    teams = dict(db.execute(select(Team.id, Team.name).where(Team.id.in_(participants))).all())
     replay = Replay([m for f in history if (m := result_record(f, strict=strict))], linked)
     tickets = []
     origin = start

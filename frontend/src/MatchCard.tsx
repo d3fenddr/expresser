@@ -1,5 +1,5 @@
 import { ChartNoAxesColumn, Earth, Trophy } from 'lucide-react'
-import { createContext, useContext, useState } from 'react'
+import { createContext, memo, useContext, useState } from 'react'
 import { kickoff, percent } from './api'
 import { clubName, monogram } from './clubNames'
 import type { Fixture } from './shared'
@@ -19,7 +19,7 @@ export function Flag({ code, competition }: { code?: string; competition?: strin
   const local: Record<string, string> = { ENG: 'gb-eng', SCO: 'gb-sct', WAL: 'gb-wls', NIR: 'gb-nir' }
   const key = code && (local[code] || code.toLowerCase())
   const src = flags['/node_modules/flag-icons/flags/4x3/' + key + '.svg']
-  return src ? <img className="flag" src={src} alt="" width="20" height="15" /> : <Earth size={18} aria-hidden="true" />
+  return src ? <img loading="lazy" className="flag" src={src} alt="" width="20" height="15" /> : <Earth size={18} aria-hidden="true" />
 }
 
 const statuses: Record<string, string> = {
@@ -28,12 +28,17 @@ const statuses: Record<string, string> = {
   postponed: 'Postponed',
   cancelled: 'Cancelled',
   abandoned: 'Abandoned',
+  suspended: 'Suspended',
   live: 'Live',
   in_progress: 'Live',
 }
 export function statusName(f: Fixture) {
+  if (f.data_status === 'conflict') return 'Result disputed'
+  if (f.status === 'live' && f.result_detail?.period === 'half_time' && f.data_status !== 'stale') return 'Half-time'
+  if (f.status === 'final' && f.result_detail?.period === 'penalties') return 'Finished on penalties'
+  if (f.status === 'final' && f.result_detail?.period === 'extra_time') return 'After extra time'
   if ((f.status === 'live' || f.status === 'in_progress') && f.data_status === 'stale') return 'Last reported'
-  if (f.status === 'scheduled' && f.kickoff_utc && Date.parse(f.kickoff_utc) < Date.now()) return 'Awaiting result'
+  if (f.result_pending ?? (f.status === 'scheduled' && !!f.kickoff_utc && Date.parse(f.kickoff_utc) < Date.now())) return 'Result pending'
   return statuses[f.status || ''] || 'Unknown status'
 }
 export function canAdd(f: Fixture) {
@@ -45,6 +50,7 @@ export function canAdd(f: Fixture) {
   )
 }
 export function score(f: Fixture) {
+  if (f.result_detail?.display_score) return f.result_detail.display_score.join(' : ')
   return f.home_goals != null && f.away_goals != null ? f.home_goals + ' : ' + f.away_goals : null
 }
 export const CrestIds = createContext<{ crests: Record<string, string>; dark: boolean }>({ crests: {}, dark: false })
@@ -80,12 +86,20 @@ export function TeamPair({ home, away }: { home?: string; away?: string }) {
   )
 }
 export type MatchActions = { openFixture: (id: number) => void }
-export const decimalOdd = (value: number) =>
-  new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+const decimal = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const decimalOdd = (value: number) => decimal.format(value)
+
+const marketStates: Record<string, string> = {
+  disabled: 'Market data disabled', closed: 'Pre-match prices closed', not_covered: 'Market not covered by this feed',
+  stale: 'Odds stale', not_yet_available: 'Odds not yet available', provider_unavailable: 'Odds provider unavailable',
+}
 
 function MatchOdds({ fixture }: { fixture: Fixture }) {
   const odds = fixture.odds
-  if (!odds) return <small className="odds-absent">No odds</small>
+  if (!odds) return <small className="odds-absent">{marketStates[fixture.odds_status ?? ''] ?? 'Market data unavailable'}</small>
+  if (!['P1', 'X', 'P2'].some(key => odds.prices[key])) {
+    return <small className="odds-absent" title={`${odds.provider} · ${odds.source}`}>Other bookmaker markets available</small>
+  }
   return (
     <span className="match-odds" title={odds ? odds.provider + ' · ' + odds.source : 'Odds unavailable'}>
       {(
@@ -125,9 +139,9 @@ type RowProps = {
   fixture: Fixture
   timezone: string
   active: boolean
-  onSelect: () => void
+  onSelect: (fixture: Fixture) => void
 }
-export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture }: RowProps) {
+export const MatchCard = memo(function MatchCard({ fixture: f, timezone, active, onSelect, openFixture }: RowProps) {
   const time = kickoff(f.kickoff_utc, f.schedule_precision, timezone)
   const home = clubName(f.home_team) || 'Home'
   const away = clubName(f.away_team) || 'Away'
@@ -135,7 +149,7 @@ export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture 
   const favoriteHome = f.favorite?.key === 'P1' || f.favorite?.key === '1X'
   return (
     <article className={'match-card' + (active ? ' selected' : '')}>
-      <button className="match-select" onClick={onSelect} aria-pressed={active} title={statusName(f)}>
+      <button className="match-select" onClick={() => onSelect(f)} aria-pressed={active} title={statusName(f)}>
         <span className="row-time">
           {time ? <time dateTime={f.kickoff_utc}>{time}</time> : <>Time TBC</>}
           {f.favorite && score(f) && <small title="Full time">{score(f)}</small>}
@@ -157,7 +171,7 @@ export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture 
             {score(f)}
             {f.status === 'live' && <small>{statusName(f)}</small>}
           </strong>
-        ) : f.status !== 'scheduled' || statusName(f) === 'Awaiting result' ? (
+        ) : f.status !== 'scheduled' || statusName(f) === 'Result pending' ? (
           <small>{statusName(f)}</small>
         ) : (
           <MatchOdds fixture={f} />
@@ -174,4 +188,4 @@ export function MatchCard({ fixture: f, timezone, active, onSelect, openFixture 
       </button>
     </article>
   )
-}
+})

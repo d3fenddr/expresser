@@ -1,14 +1,19 @@
 # Prospective collector operations
 
-Run the application using [the local quick start](../README.md#run-locally). The private research collector runs separately and needs neither the application server nor PostgreSQL. Use the checkout containing the existing Phase 3 registration, live store and ledger, plus the registered Phase 2 model. These inputs belong under the ignored `.tmp` directory.
+[Documentation](README.md) · [Registered protocol](model/phase3-prospective-protocol.md) · [Application setup](setup.md)
+
+The private collector runs independently of the application server and PostgreSQL. Use an existing study checkout containing all four private inputs. Keep them together when backing up the study.
+
+- `.tmp/phase3/registration-v1.json`
+- `.tmp/phase3/live.sqlite`
+- `.tmp/phase3/shadow.sqlite`
+- `.tmp/phase2/v2/shadow-model.json`
 
 ## Run and inspect
 
-From the repository root in PowerShell:
+Start with the local operator checks from the repository root in PowerShell.
 
 ```powershell
-./scripts/phase4_task.ps1 Install
-./scripts/phase4_task.ps1 Status
 $env:PYTHONPATH = 'backend'
 $py = '.venv/Scripts/python.exe'
 & $py -m app.analytics.phase4_operator status
@@ -16,11 +21,11 @@ $py = '.venv/Scripts/python.exe'
 & $py -m app.analytics.phase4_operator check
 ```
 
-The task runs every 15 minutes while its Windows user is signed in. It runs at limited privilege and can continue during battery use. Each feed has its own stored due time, quota, backoff and checkpoint. Expect many cycles to skip fetching until a feed comes due. Read `LastTaskResult`, `last_cycle_utc`, provider freshness and `errors` together to distinguish an idle cycle from a failed provider or an unavailable scheduler. The operator writes daily summaries, sanitized logs and the latest progress under `.tmp/phase4/operator`.
+For an installed task, inspect `./scripts/phase4_task.ps1 Status`. To enable scheduled collection after checking the registration and obtaining permission for the mapped sources, run `./scripts/phase4_task.ps1 Install`. The task runs every 15 minutes while its Windows user is signed in. It runs at limited privilege and can continue during battery use. Each feed has its own stored due time, quota, backoff and checkpoint. Expect many cycles to skip fetching until a feed comes due. Read `LastTaskResult`, `last_cycle_utc`, provider freshness and `errors` together to distinguish an idle cycle from a failed provider or an unavailable scheduler. The operator writes daily summaries, sanitized logs and the latest progress under `.tmp/phase4/operator`.
 
 To run immediately, use `./scripts/phase4_task.ps1 Start`, or invoke the Python entry point with `cycle` in the current shell. `./scripts/phase4_task.ps1 Stop` disables future runs and an active cycle can finish. `Install` re-enables a matching disabled task. `Remove` unregisters it after the running cycle has finished. Use one operator for the study. The previous Phase 3 scripts remain available for reproducibility and should be paused while this task runs. The operator lock covers cycles, evaluation and backup for the same state directory.
 
-The default collection is five reviewed OpenLigaDB competitions in the current season, defined July–June. Pass `--league bl2 --season 2026` to explicitly select a reviewed scope for a manual run. Historical final scores can seed form once received. Schedule and odds changes are observed incrementally, and prior receipts stay available for audit. [Source coverage and evidence review](phase4-completion.md#source-review)
+The default collection is five reviewed OpenLigaDB competitions in the current season, defined July–June. Pass `--league bl2 --season 2026` to explicitly select a reviewed scope for a manual run. Historical final scores can seed form once received. Schedule and odds changes are observed incrementally, and prior receipts stay available for audit. [Source coverage and evidence review](#source-review)
 
 ## Add a reviewed source export
 
@@ -86,7 +91,7 @@ Only a reviewed sport and linked fixture are eligible. The shared eight-credit d
 
 ```powershell
 & $py -m app.analytics.phase4_operator backup
-& $py -m app.analytics.phase4_operator restore --source .tmp/phase4/backups/<stamp> --target .tmp/phase4/restored
+& $py -m app.analytics.phase4_operator restore --source '.tmp/phase4/backups/<stamp>' --target .tmp/phase4/restored
 & $py -m app.analytics.phase4_operator evaluate
 ```
 
@@ -95,3 +100,37 @@ For the restore command, replace `<stamp>` with the backup directory that the fi
 The evaluation command remains gated by the frozen label date, 3,350 eligible 24-hour fixtures and 109 active weeks. It emits only coverage and counts until those requirements are met. It writes a private `evaluation.json` when eligible, for separate promotion review. [Registered methodology](model/phase3-prospective-protocol.md)
 
 Use the [application deployment guide](deployment.md) for authenticated hosting and the [Pages release and rollback guide](cloudflare-pages.md#verify-and-roll-back-production) for the static demo. A Pages rollback does not require stopping collection. If research operations need recovery, disable the task with `./scripts/phase4_task.ps1 Stop`, retain the stores and use the prior compatible code or the verified restore procedure above.
+
+## Initial collection on 16 December 2026
+
+The first Phase 4 observation was captured on 16 December 2026 UTC. The counts below come from the actual local evidence store and ledger. They exclude test data and the synthetic public demo.
+
+| Measure | Phase 3 handoff | Phase 4 initial collection |
+| --- | ---: | ---: |
+| Discovered fixture IDs | 488 | 1,478 |
+| Schedule receipts | 287 | 851 |
+| Regulation-score receipts | 201 | 627 |
+| Verified actual-start receipts | 0 | 0 |
+| Compatible xG receipts | 0 | 0 |
+| Genuine forecast slots | 16 | 44 |
+| Adaptive / incumbent fallback | 0 / 16 | 0 / 44 |
+| Verified settlements | 0 | 0 |
+| Eligible 24-hour fixtures / active weeks | 0 / 0 | 0 / 0 |
+| Prospective market receipts / matched pairs | 0 / 0 | 0 / 0 |
+| Enabled competitions / providers | 2 / 1 | 5 / 1 |
+
+The 44 forecast slots were all evidence-triggered and represented 44 unique fixtures (37 men's, seven women's). The frozen 24-hour comparison still requires 3,350 eligible fixtures and 109 active weeks, with a fixed endpoint on 12 December 2029 UTC and labels frozen on 19 December 2029 UTC. The optional market comparison also needs 250 matched pairs in development and 250 in confirmation. The previous 680 legacy quotes were observed before scheduled times and remain outside strict settlement. There are no new efficacy metrics at this stage.
+
+## Source review
+
+| Source | Verified scope or finding | Decision |
+| --- | --- | --- |
+| [OpenLigaDB 2026 catalog](https://www.openligadb.de/Leagues?season=2026) | Actual intake returned Frauen-Bundesliga 182, Bundesliga 306, 2. Bundesliga 306, Premier League 379 and Eredivisie 305 fixture IDs. The second women's division returned an empty season snapshot. | Five season feeds enabled with scheduled UTC and explicit regulation scoring. Empty `ffb2` is outside the default polling set. Retain [ODbL attribution and fair use](https://www.openligadb.de/en/license). |
+| [Warehouse Soccer Read](https://d5wkep07po6si.cloudfront.net/warehouse/livestream/read/index_football.html) | Documents `summary.timeActual` and `timeEndActual` separately from scheduled start/end. A usable licensed sample and entitlement are unavailable. | First candidate for a direct start clock. Confirm league coverage, clock accuracy, corrections and permitted local use before importing. Treat end time as regulation-only where the source proves that period. |
+| [Sportradar timeline](https://developer.sportradar.com/soccer/reference/soccer-live-timelines) | The timeline's `time` describes event creation or update. | A direct clock would need a separately documented field and entitlement. |
+| [DFB terms](https://www.dfb.de/nutzungsbedingungen) | Live ticker rights include restrictions. | No ticker extraction enabled. |
+| [Football-Data.org](https://www.football-data.org/documentation/quickstart) and [API-Football](https://www.api-football.com/documentation-v3) | Schedule and status are documented. Neither reviewed field establishes the actual instant of kickoff. | Keep schedule/results separate from actual-start evidence. |
+| [StatsBomb Live](https://live-data-api-guide.statsbomb.com/api-reference/) | Competition seasons and event data depend on entitlement. The open archive is useful for historical research and lacks a prospective feed. | Keep native-method checks and fallbacks. No automatic substitution from a different xG definition. |
+| [The Odds API](https://the-odds-api.com/terms-and-conditions.html) | Quotas, explicit event matching and redistribution restrictions apply. No configured credential was available. | Optional with approved keys and mappings. No live credits used in this release check. |
+
+The women's top division remains the only rich-data candidate domain. The initial review uncovered no additional women's top-division feed with verified coverage and suitable ingestion terms. New men's schedules broaden collection and fallback evaluation. A provider catalog or schedule alone contributes no eligible labels.

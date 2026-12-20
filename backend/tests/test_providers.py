@@ -147,3 +147,31 @@ async def test_apifootball_provider_requires_key_and_normalizes():
     assert m["home_goals"] == 3
     assert m["away_goals"] == 2
     await client2.aclose()
+
+
+@pytest.mark.asyncio
+async def test_provider_limits_decoded_bytes_and_closes_the_response(monkeypatch):
+    import gzip
+
+    monkeypatch.setattr("app.providers.base.MAX_RESPONSE_BYTES", 128)
+    payload = gzip.compress(b" " * 128 + b"[]")
+    assert len(payload) < 128
+    response = httpx.Response(200, headers={"Content-Encoding": "gzip"}, stream=httpx.ByteStream(payload))
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: response)) as client:
+        provider = OpenLigaDBProvider(client)
+        with pytest.raises(ProviderError, match="response too large"):
+            await provider.get_fixtures("bl1", 2026)
+        assert response.is_closed and provider.request_count == 1
+
+
+@pytest.mark.asyncio
+async def test_keyed_provider_never_follows_redirects():
+    def respond(request):
+        assert request.url.host == "v3.football.api-sports.io"
+        return httpx.Response(302, headers={"Location": "https://other.example/"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond), follow_redirects=True) as client:
+        provider = ApiFootballProvider(client, api_key="test-only")
+        with pytest.raises(ProviderError, match="invalid upstream response"):
+            await provider.get_fixtures("en.1", 2026)
+        assert provider.request_count == 1

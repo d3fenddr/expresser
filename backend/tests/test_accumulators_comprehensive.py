@@ -52,7 +52,7 @@ def test_setup():
             yield db
 
     app.dependency_overrides[session] = override_session
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
     yield client, Session
     app.dependency_overrides.clear()
     engine.dispose()
@@ -257,7 +257,7 @@ def test_legacy_ticket_metadata_is_localized_without_overwriting_snapshot(test_s
         match = db.scalar(select(Fixture).where(Fixture.status == "scheduled"))
         old = Ticket(name="Archive", legs=[{
             "fixture_id": match.id, "market_key": "P1", "market": "Old label",
-            "competition_name": "Old league", "home_team": "=123", "away_team": "Visitors",
+            "competition_name": "Old league", "home_team": "=123", "away_team": "\ufeff +Away",
             "p_full_win": .5, "p_push": 0, "p_full_loss": .5,
         }], probability_independence=.5)
         db.add(old)
@@ -267,7 +267,7 @@ def test_legacy_ticket_metadata_is_localized_without_overwriting_snapshot(test_s
     assert shown["market"] == "Home Win" and shown["competition_name"] != "Old league"
     assert shown["predicted_at"] is None and shown["odds_status"] == "missing"
     csv = client.get(f"/api/tickets/{ticket_id}/export?format=csv").text
-    assert "'=123" in csv and "Home Win" in csv
+    assert "'=123" in csv and "'\ufeff +Away" in csv and "Home Win" in csv
     with sessions() as db:
         leg = db.get(Ticket, ticket_id).legs[0]
         assert leg["market"] == "Old label" and leg["competition_name"] == "Old league"

@@ -43,7 +43,7 @@ def test_laliga_date_only_stays_without_kickoff_and_filters_by_local_date():
 
     app.dependency_overrides[session] = override
     try:
-        api = TestClient(app)
+        api = TestClient(app, base_url="http://127.0.0.1:8000")
         item = api.get(f"/api/fixtures/{fixture_id}").json()
         assert item["kickoff_utc"] is None and item["match_date"] == "2026-11-08"
         selected = api.get("/api/fixtures", params={"active": False,
@@ -79,7 +79,7 @@ def test_exact_kickoff_local_midnight_and_completed_active_separation():
             yield db
     app.dependency_overrides[session] = override
     try:
-        api = TestClient(app)
+        api = TestClient(app, base_url="http://127.0.0.1:8000")
         params = {"from": "2026-11-07T20:00:00Z", "to": "2026-11-08T19:59:59Z",
                   "local_from": "2026-11-08", "local_to": "2026-11-08", "active": False}
         rows = api.get("/api/fixtures", params=params).json()["items"]

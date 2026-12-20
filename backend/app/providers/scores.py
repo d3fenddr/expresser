@@ -96,7 +96,7 @@ def normalize(game, code, now, simultaneous=1):
     group = game["statusGroup"]
     status = {
         "Ended": "final", "Scheduled": "scheduled", "Postponed": "postponed",
-        "Cancelled": "cancelled", "Abandoned": "abandoned", "Suspended": "postponed",
+        "Cancelled": "cancelled", "Abandoned": "abandoned", "Suspended": "suspended",
     }.get(game["statusText"], "unknown")
     if group == 3 and status == "unknown":
         status = "live"
@@ -115,6 +115,8 @@ def normalize(game, code, now, simultaneous=1):
         "prematch_odds": quotes(game) if exact and status == "scheduled" and kickoff > now else None,
         "raw": game,
     }
+    if status == "live" and game["statusText"].casefold() in {"half time", "halftime", "half-time"}:
+        row["result_detail"] = {"period": "half_time"}
     for side in ("home", "away"):
         team = game[side + "Competitor"]
         name, score = team["name"], team.get("score")

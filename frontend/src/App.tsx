@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CalendarDays,
   ChartSpline,
@@ -11,12 +11,8 @@ import {
 import { api, browserTimezone, dateInZone, items, type RecordValue } from './api'
 import { MatchCentre, useSchedule } from './MatchCentre'
 import { CrestIds } from './MatchCard'
-import { Analysis } from './Analysis'
-import { Tickets } from './Tickets'
-import { Models } from './Models'
 import { Performance } from './Performance'
-import { Settings, ThemeControl, type Theme } from './Settings'
-
+import { ThemeControl, type Theme } from './ThemeControl'
 import {
   readRecent,
   type Page,
@@ -25,6 +21,11 @@ import {
   type Country,
   type Provider,
 } from './shared'
+
+const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
+const Tickets = lazy(() => import('./Tickets').then((m) => ({ default: m.Tickets })))
+const Models = lazy(() => import('./Models').then((m) => ({ default: m.Models })))
+const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })))
 
 const pages = [
   ['overview', 'Overview', House],
@@ -66,7 +67,7 @@ export default function App() {
   const [providers, setProviders] = useState<Provider[]>([])
   const [crests, setCrests] = useState<Record<string, string>>({})
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
-  const [hasCalibratedModel, setHasCalibratedModel] = useState(false)
+  const crestContext = useMemo(() => ({ crests, dark }), [crests, dark])
   const [error, setError] = useState('')
   const [message, notify] = useState('')
   const [loadError, setLoadError] = useState(false)
@@ -123,8 +124,6 @@ export default function App() {
       .catch(() => {
         /* Keep initials when the crest catalog is unavailable. */
       })
-    if (import.meta.env.VITE_DEMO_MODE !== 'true')
-      load('/models', (v) => setHasCalibratedModel(items<RecordValue>(v).some((m) => m.promoted === true)))
     return () => {
       active = false
     }
@@ -171,19 +170,19 @@ export default function App() {
     }
   }, [page, isCentre, schedule.loading])
 
-  const navigate = (next: Page) => {
+  const navigate = useCallback((next: Page) => {
     if (page === next) return
     if (isCentre) sessionStorage.setItem('scroll-' + page, String(window.scrollY))
     location.hash = next
-  }
-  const openFixture = (id: number) => {
+  }, [page, isCentre])
+  const openFixture = useCallback((id: number) => {
     sessionStorage.setItem('analysis-parent', page === 'tickets' ? 'tickets' : favorites ? 'favorites' : 'matches')
     setSelectedFixture(id)
     sessionStorage.setItem('expresser-fixture', String(id))
     const recent = readRecent()
     sessionStorage.setItem('expresser-recent', JSON.stringify([id, ...recent.filter((x) => x !== id)].slice(0, 3)))
     navigate('analysis')
-  }
+  }, [page, favorites, navigate])
   const steps = items<RecordValue>((refresh?.progress as RecordValue | undefined)?.steps)
   const calendarPages = (refresh?.progress as RecordValue | undefined)?.calendar_pages
   const skipped = steps.filter((step) => step.status === 'skipped').length
@@ -276,7 +275,7 @@ export default function App() {
   }
   const refreshProps = { startRefresh, busy: busy || refreshing }
   return (
-    <CrestIds.Provider value={{ crests, dark }}>
+    <CrestIds.Provider value={crestContext}>
       <div className="shell">
         <a
           href="#content"
@@ -386,39 +385,41 @@ export default function App() {
               favorites={favorites}
             />
           )}
-          {page === 'analysis' && (
-            <Analysis
-              key={selectedFixture}
-              fixtureId={selectedFixture}
-              timezone={timezone}
-              fromTicket={analysisParent === 'tickets'} onBack={() => navigate(analysisParent)}
-            />
-          )}
-          {page === 'tickets' && (prefs || loadError) && <Tickets {...{ competitions, countries, showError }} timezone={timezone} onCompare={openFixture} />}
-          {page === 'models' && (import.meta.env.VITE_DEMO_MODE === 'true' ? (
-            <>
-              <h2>Model performance</h2>
-              <Performance />
-            </>
-          ) : <Models {...{ timezone, hasCalibratedModel, showError, setMessage }} onModelChange={refreshData} />)}
-          {page === 'settings' && (
-            <Settings
-              {...{
-                prefs,
-                setPrefs,
-                automatic,
-                setAutomatic,
-                theme,
-                setTheme,
-                providers,
-                competitions,
-                showError,
-                setMessage,
-                navigate,
-                ...refreshProps,
-              }}
-            />
-          )}
+          <Suspense fallback={<p role="status">Loading…</p>}>
+            {page === 'analysis' && (
+              <Analysis
+                key={selectedFixture + ':' + version}
+                fixtureId={selectedFixture}
+                timezone={timezone}
+                fromTicket={analysisParent === 'tickets'} onBack={() => navigate(analysisParent)}
+              />
+            )}
+            {page === 'tickets' && (prefs || loadError) && <Tickets {...{ competitions, countries, showError }} timezone={timezone} onCompare={openFixture} />}
+            {page === 'models' && (import.meta.env.VITE_DEMO_MODE === 'true' ? (
+              <>
+                <h2>Model performance</h2>
+                <Performance />
+              </>
+            ) : <Models {...{ timezone, showError, setMessage }} onModelChange={refreshData} />)}
+            {page === 'settings' && (
+              <Settings
+                {...{
+                  prefs,
+                  setPrefs,
+                  automatic,
+                  setAutomatic,
+                  theme,
+                  setTheme,
+                  providers,
+                  competitions,
+                  showError,
+                  setMessage,
+                  navigate,
+                  ...refreshProps,
+                }}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
     </CrestIds.Provider>

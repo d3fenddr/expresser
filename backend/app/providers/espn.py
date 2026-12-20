@@ -20,7 +20,7 @@ CREST_IDS = {name: team_id for team_id, aliases in TEAM_NAMES.items() for name i
 STATUSES = {
     "STATUS_SCHEDULED": "scheduled", "STATUS_POSTPONED": "postponed",
     "STATUS_CANCELED": "cancelled", "STATUS_CANCELLED": "cancelled",
-    "STATUS_ABANDONED": "abandoned", "STATUS_SUSPENDED": "postponed",
+    "STATUS_ABANDONED": "abandoned", "STATUS_SUSPENDED": "suspended",
 }
 
 
@@ -40,6 +40,10 @@ def normalize_event(event, code, season):
         state = event["status"]["type"]
         status = STATUSES.get(state["name"], "unknown")
         if state["name"] == "STATUS_FULL_TIME" and state.get("completed") is True:
+            status = "final"
+        period = {"STATUS_FINAL_AET": "extra_time", "STATUS_FINAL_PEN": "penalties",
+                  "STATUS_HALFTIME": "half_time"}.get(state["name"])
+        if period in {"extra_time", "penalties"} and state.get("completed") is True:
             status = "final"
         elif state.get("state") == "in" and status == "unknown":
             status = "live"
@@ -71,6 +75,11 @@ def normalize_event(event, code, season):
                                     and score.isdigit() and len(score) <= 2 else None)
         if row["home_id"] == row["away_id"]:
             raise ValueError("same team twice")
+        if status == "final" and period in {"extra_time", "penalties"}:
+            row["result_detail"] = {"period": period, "display_score": [row["home_goals"], row["away_goals"]]}
+            row["home_goals"] = row["away_goals"] = None
+        elif status == "live" and period == "half_time":
+            row["result_detail"] = {"period": period}
         return row
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ProviderError("ESPN: malformed fixture") from exc

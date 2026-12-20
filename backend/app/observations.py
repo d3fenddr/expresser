@@ -125,12 +125,17 @@ def summarize(sample, names):
         return {}
     weeks = [utc(p.kickoff).strftime("%G-%V") for p, _, _ in sample]
     baseline = "proportional" if "proportional" in names else "results"
-    reference = np.array([losses(p.probabilities[baseline], actual)[1] for p, actual, _ in sample])
+    week_count = len(set(weeks))
+    reference = None
     result = {}
     for name in names:
         scores = [losses(p.probabilities[name], actual) for p, actual, _ in sample]
         bs, ll = np.asarray(scores).T
-        result[name] = {"n": len(scores), "weeks": len(set(weeks)), "log_loss": float(ll.mean()),
+        if name == baseline:
+            reference = ll
+        if reference is None:
+            reference = np.array([losses(p.probabilities[baseline], actual)[1] for p, actual, _ in sample])
+        result[name] = {"n": len(scores), "weeks": week_count, "log_loss": float(ll.mean()),
                         "brier": float(bs.mean()), "delta_ci": block_interval(ll-reference, weeks)}
     return result
 
@@ -139,9 +144,15 @@ def market_is_verified(p):
     return p.provenance.get("schema") != 2 or bool((p.provenance.get("market") or {}).get("timestamp_verified"))
 
 
-def horizon_report(rows, accepted):
+def horizon_report(rows, accepted, *, details=True):
     paired = [(p, y, f) for p, y, f in accepted if "proportional" in p.probabilities and market_is_verified(p)]
     blended = [(p, y, f) for p, y, f in paired if "blend" in p.probabilities]
+    summary = {"captured": len(rows), "settled": len(accepted), "paired": len(paired),
+               "results": summarize(accepted, ["results"]),
+               "market_comparison": summarize(paired, ["results", "proportional", "power", "shin"]),
+               "blend_comparison": summarize(blended, ["results", "proportional", "blend"])}
+    if not details:
+        return summary
     displayed = defaultdict(list)
     reliability = defaultdict(lambda: ([], [], []))
     for p, y, f in accepted:
@@ -168,10 +179,7 @@ def horizon_report(rows, accepted):
                     samples = reliability[(*cohort, key)]
                     for values, value in zip(samples, (m.p_full_win, selections[key], week)):
                         values.append(value)
-    return {"captured": len(rows), "settled": len(accepted), "paired": len(paired),
-            "results": summarize(accepted, ["results"]),
-            "market_comparison": summarize(paired, ["results", "proportional", "power", "shin"]),
-            "blend_comparison": summarize(blended, ["results", "proportional", "blend"]),
+    return {**summary,
             "displayed_modes": [
                 {"version": version, "mode": mode, "quality": quality, **summarize(sample, ["results", "displayed"])}
                 for (version, mode, quality), sample in sorted(displayed.items())],
@@ -211,7 +219,7 @@ def evaluate(db, *, as_of=None):
         first.setdefault(p.fixture_id, p)
     for p, y, f in sorted(accepted, key=lambda row: utc(row[0].created_at)):
         first_settled.setdefault(p.fixture_id, (p, y, f))
-    primary = horizon_report(list(first.values()), list(first_settled.values()))
+    primary = horizon_report(list(first.values()), list(first_settled.values()), details=False)
     return {"version": VERSION, "captured": primary["captured"], "settled": primary["settled"],
             "paired": primary["paired"], "as_of": now.isoformat(), "modes": primary["results"],
             "market_comparison": primary["market_comparison"], "blend_comparison": primary["blend_comparison"],

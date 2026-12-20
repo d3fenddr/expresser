@@ -39,9 +39,9 @@ class TicketFilters(BaseModel):
         alias = {"П1": "P1", "П2": "P2"}
         return [alias.get(x, x) for x in v]
 
-    include_countries: list[str] = Field(default_factory=list)
-    include_competitions: list[int] = Field(default_factory=list)
-    exclude_competitions: list[int] = Field(default_factory=list)
+    include_countries: list[str] = Field(default_factory=list, max_length=500)
+    include_competitions: list[int] = Field(default_factory=list, max_length=500)
+    exclude_competitions: list[int] = Field(default_factory=list, max_length=500)
     include_international: bool = True
     domestic_top_only: bool = False
     allowed_market_families: list[str] | None = None
@@ -64,7 +64,7 @@ class TicketFilters(BaseModel):
     def validate_filters(self):
         try:
             ZoneInfo(self.timezone)
-        except (ValueError, ZoneInfoNotFoundError) as exc:
+        except (ValueError, OSError, ZoneInfoNotFoundError) as exc:
             raise ValueError("Unknown time zone") from exc
         if any(day and day.year in (1, 9999) for day in (self.start_date, self.end_date)):
             raise ValueError("Date outside supported range")

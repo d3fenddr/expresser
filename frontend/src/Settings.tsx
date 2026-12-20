@@ -1,63 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { Sun, Moon, Monitor, Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { themes, type Appearance } from './ThemeControl'
 import { api, browserTimezone, dateInZone, items, utc, type RecordValue } from './api'
 import type { Competition, Provider, Page, Preferences } from './shared'
 
-const themes = [
-  ['light', 'Light', Sun],
-  ['dark', 'Dark', Moon],
-  ['system', 'System', Monitor],
-] as const
-export type Theme = (typeof themes)[number][0]
-type Appearance = { theme: Theme; setTheme: (t: Theme) => void }
-export function ThemeControl({ theme, setTheme }: Appearance) {
-  const el = useRef<HTMLDetailsElement>(null)
-  const [, label, Icon] = themes.find((t) => t[0] === theme)!
-  useEffect(() => {
-    function close(e: Event) {
-      if (!el.current?.contains(e.target as Node)) el.current?.removeAttribute('open')
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('focusin', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('focusin', close)
-    }
-  }, [])
-  function hide() {
-    el.current?.removeAttribute('open')
-    el.current?.querySelector('summary')?.focus()
-  }
-  return (
-    <details
-      className="theme-control"
-      ref={el}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') hide()
-      }}
-    >
-      <summary title={'Theme ' + label} aria-label={'Theme ' + label}>
-        <Icon />
-      </summary>
-      <div>
-        {themes.map(([id, name, Symbol]) => (
-          <button
-            key={id}
-            aria-pressed={theme === id}
-            onClick={() => {
-              setTheme(id)
-              hide()
-            }}
-          >
-            <Symbol />
-            {name}
-            {theme === id && <Check />}
-          </button>
-        ))}
-      </div>
-    </details>
-  )
-}
 type Props = Appearance & {
   prefs: Preferences | null
   setPrefs: (p: Preferences) => void
@@ -108,6 +53,7 @@ export function Settings({
 }: Props) {
   const [draft, edit] = useState<Preferences>()
   const [coverage, setCoverage] = useState<RecordValue[]>([])
+  const [marketCoverage, setMarketCoverage] = useState<RecordValue[] | null>()
   const [usage, setUsage] = useState<RecordValue[]>([])
   const [modelStatus, setModelStatus] = useState<ModelStatus | false>()
   const [saving, setSaving] = useState(false)
@@ -132,6 +78,9 @@ export function Settings({
     api('/providers/coverage')
       .then((v) => setCoverage(items(v)))
       .catch(showError)
+    api('/providers/market-coverage')
+      .then((v) => setMarketCoverage(items(v)))
+      .catch(() => setMarketCoverage(null))
     api('/usage')
       .then((v) => setUsage(items(v)))
       .catch(showError)
@@ -288,6 +237,18 @@ export function Settings({
           </section>
           <section className="card">
             <h3>Advanced settings</h3>
+            <details>
+              <summary>Market coverage</summary>
+              <p className="hint">Exact, scheduled fixtures in the next seven days, grouped by fixture provider.</p>
+              {marketCoverage?.length ? <div className="table-wrap"><table aria-label="Market coverage by competition">
+                <thead><tr><th>Competition</th><th>Feed</th><th>Current prices</th><th>Stale</th></tr></thead>
+                <tbody>{marketCoverage.map(row => <tr key={`${row.competition}:${row.provider}`}>
+                  <td>{String(row.competition)}</td><td>{String(row.provider)}</td>
+                  <td>{String(row.available)} / {String(row.fixtures)}</td><td>{String(row.stale)}</td>
+                </tr>)}</tbody>
+              </table></div> : <p>{marketCoverage === undefined ? 'Loading market coverage…' :
+                marketCoverage === null ? 'Market coverage unavailable.' : 'No timed fixtures in this window.'}</p>}
+            </details>
             <details>
               <summary>API usage and quotas</summary>
               {usage.length ? (

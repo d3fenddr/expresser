@@ -27,7 +27,7 @@ def client():
             yield db
 
     app.dependency_overrides[session] = override
-    return TestClient(app), engine
+    return TestClient(app, base_url="http://127.0.0.1:8000"), engine
 
 
 def test_api_validation_and_empty_auto_generation():
@@ -283,9 +283,44 @@ def test_summary_keeps_league_table_local_but_meetings_follow_both_clubs():
         assert summary["away"]["standing"]["position"] == 1
         assert summary["away"]["standing"]["points"] == 3
         assert summary["away"]["standing"]["played"] == 1
+        table = summary["competition_standings"]
+        assert table["status"] == "partial"
+        assert [row["side"] for row in table["rows"]] == ["away", "home"]
         assert len(summary["h2h"]["matches"]) == 2
         assert summary["h2h"]["home_wins"] == summary["h2h"]["away_wins"] == 1
         assert report["features"]["model"]["competition_matches"] == 0
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_development_loopback_origin_and_input_limits():
+    from app.http_policy import MAX_REQUEST_BYTES
+
+    api, engine = client()
+    try:
+        host = "127.0.0.1:5173"
+        local = {"Host": host, "Origin": "http://" + host}
+        assert api.get("/api/health", headers={"Host": "other.example"}).status_code == 400
+        for headers in ({"Origin": "https://other.example"}, {"Origin": "null"},
+                        {"Sec-Fetch-Site": "cross-site"}, {"Origin": "http://localhost:9000"}):
+            assert api.patch("/api/settings", json={"timezone": "UTC"}, headers=headers).status_code == 403
+        assert api.get("/api/settings").json()["timezone"] == "Asia/Baku"
+        assert api.patch("/api/settings", json={"timezone": "UTC"}, headers=local).status_code == 200
+        assert api.get("/api/settings").json()["timezone"] == "UTC"
+        assert api.get("/docs").headers["cache-control"] == "private, no-store"
+        oversized = b" " * MAX_REQUEST_BYTES + b"{}"
+        for content in (oversized, iter([oversized[:-2], b"{}"])):
+            response = api.patch("/api/settings", content=content, headers={"Content-Type": "application/json"})
+            assert response.status_code == 413
+        assert api.get("/api/settings").json()["timezone"] == "UTC"
+        invalid = api.patch("/api/settings", json={"timezone": "not a known zone", "note": "private text"})
+        assert invalid.status_code == 422 and "private text" not in invalid.text
+        assert "input" not in invalid.json()["detail"][0]
+        assert api.get("/api/fixtures", params={"local_to": "9999-12-31"}).status_code == 422
+        for path in ("/api/fixtures", "/api/predictions/history"):
+            assert api.get(path, params={"timezone_name": ""}).status_code == 422
+        assert api.post("/api/tickets/generate", json={"include_competitions": [1] * 501}).status_code == 422
     finally:
         app.dependency_overrides.clear()
         engine.dispose()

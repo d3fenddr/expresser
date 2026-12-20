@@ -8,8 +8,9 @@ RUN npm run build
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000 OPENBLAS_NUM_THREADS=1
 WORKDIR /srv/backend
-COPY backend/requirements-prod.txt ./
-RUN python -m pip install --no-cache-dir --no-deps -r requirements-prod.txt \
+ARG REQUIREMENTS=requirements-web.txt
+COPY backend/${REQUIREMENTS} ./requirements.txt
+RUN python -m pip install --no-cache-dir --no-compile --no-deps -r requirements.txt \
     && python -m pip check \
     && useradd --create-home --uid 10001 expresser
 COPY backend/alembic.ini ./
