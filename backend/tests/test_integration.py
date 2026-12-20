@@ -27,7 +27,7 @@ def test_client():
             yield db
 
     app.dependency_overrides[session] = override_session
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
     yield client, sessions
     app.dependency_overrides.clear()
     engine.dispose()

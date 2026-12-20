@@ -4,6 +4,8 @@
 
 Paths below are relative to `/api`. Use the development server on port 8000 or its proxy on 5173. The [owner deployment](deployment.md) requires a session for application data and a matching origin for writes. Health is public. The static demo has no backend.
 
+Requests have a 128 KiB body limit. The sign-in form has a separate 2 KiB limit. An oversized request returns HTTP 413. Validation errors list up to 20 issues with their field locations and messages. The API omits the raw input from these errors.
+
 ## Calendar and analysis
 
 Use a narrow date range and request analysis for a specific fixture. This development example also includes historical matches.

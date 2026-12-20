@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import main
+from .http_policy import configure_api
 
 
 SESSION_SECONDS = 8 * 3600
@@ -112,6 +113,7 @@ def create_app(api: FastAPI, assets: Path) -> FastAPI:
         yield
 
     server = FastAPI(lifespan=lifespan, title="Expresser", docs_url=None, redoc_url=None)
+    configure_api(server)
 
     @server.middleware("http")
     async def protect(request: Request, call_next):
@@ -122,9 +124,9 @@ def create_app(api: FastAPI, assets: Path) -> FastAPI:
             # Hosting probes use their own Host header and private transport.
             response = await call_next(request)
             response.headers["X-Authentication"] = "required"
-        elif request.headers.get("host") != access.host or scheme != ("https" if access.secure else "http"):
+        elif request.headers.getlist("host") != [access.host] or scheme != ("https" if access.secure else "http"):
             response = JSONResponse({"detail": "Unexpected host or transport."}, 400)
-        elif request.method not in {"GET", "HEAD"} and request.headers.get("origin") != access.origin:
+        elif request.method not in {"GET", "HEAD"} and request.headers.getlist("origin") != [access.origin]:
             response = JSONResponse({"detail": "A same-origin request is required."}, 403)
         elif path != "/auth/login" and not access.valid(request):
             response = (RedirectResponse("/auth/login", 303) if path == "/"
@@ -135,6 +137,8 @@ def create_app(api: FastAPI, assets: Path) -> FastAPI:
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "same-origin",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
             "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; "
                                        "style-src 'self' 'unsafe-inline'; base-uri 'none'; "
                                        "frame-ancestors 'none'; form-action 'self'; object-src 'none'",
@@ -161,6 +165,8 @@ def create_app(api: FastAPI, assets: Path) -> FastAPI:
             password = parse_qs(data.decode(), max_num_fields=1, errors="strict")["password"][0]
         except (KeyError, ValueError) as exc:
             raise HTTPException(400, "A password is required.") from exc
+        if len(password.encode()) > 512:
+            raise HTTPException(413, "Password exceeds the sign-in limit.")
         if not access.allow_attempt():
             raise HTTPException(429, "Try again in one minute.", headers={"Retry-After": "60"})
         digest = await asyncio.to_thread(_derive, password, access.salt)

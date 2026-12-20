@@ -5,6 +5,7 @@ import json
 from functools import cache, cached_property
 from math import prod
 import os
+import re
 import threading
 from pathlib import Path
 from dataclasses import asdict
@@ -56,6 +57,7 @@ from .db import (
     TicketRevision,
     utcnow,
 )
+from .http_policy import configure_api, local_only
 from .ingestion import ingest_matches, record_usage
 from .market_value import market_key, value_candidates
 from .providers.scores import ScoresProvider, windows
@@ -71,6 +73,8 @@ from .providers import (
 from .ticket_filters import valid_price, TicketFilters, select_candidates
 
 app = FastAPI(title="Expresser", version="1.0.0")
+configure_api(app)
+app.middleware("http")(local_only)
 _refresh_lock = asyncio.Lock()
 _refresh_submit_lock = threading.Lock()
 
@@ -747,13 +751,15 @@ def fixtures(
     offset: int = Query(0, ge=0, le=5000),
     db: Session = Depends(session),
 ):
+    if any(day and day.year in (1, 9999) for day in (from_, to, local_from, local_to)):
+        raise HTTPException(422, "Date outside supported range.")
     if (from_ and from_.tzinfo is None) or (to and to.tzinfo is None):
         raise HTTPException(422, "Provide a timezone offset with each timestamp.")
     if from_ and to and (to <= from_ or to - from_ > timedelta(days=60)):
         raise HTTPException(422, "Select a range of up to 60 days.")
     try:
         zone = ZoneInfo(timezone_name)
-    except ZoneInfoNotFoundError:
+    except (ValueError, OSError, ZoneInfoNotFoundError):
         raise HTTPException(422, "Unknown time zone.")
     if local_from and local_to and (local_to < local_from or local_to - local_from > timedelta(days=60)):
         raise HTTPException(422, "Select a range of up to 60 days.")
@@ -1731,6 +1737,10 @@ def duplicate_ticket(ticket_id: int, db: Session = Depends(session)):
     return _ticket_dict(t, db)
 
 
+# Spreadsheet readers can ignore whitespace and byte-order marks before formulas.
+_FORMULA = re.compile(r"^[\s\ufeff]*[=+\-@＝＋－＠]")
+
+
 @app.get("/api/tickets/{ticket_id}/export")
 def export_ticket(ticket_id: int, format: str = "json", db: Session = Depends(session)):
     t = db.get(Ticket, ticket_id)
@@ -1751,7 +1761,7 @@ def export_ticket(ticket_id: int, format: str = "json", db: Session = Depends(se
             row = {}
             for key in writer.fieldnames:
                 value = leg.get(key)
-                if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+                if isinstance(value, str) and _FORMULA.match(value):
                     value = "'" + value
                 row[key] = value
             writer.writerow(row)
@@ -1771,7 +1781,7 @@ def prediction_history(limit: int = Query(100, ge=1, le=200), offset: int = Quer
                        outcome: str | None = None, timezone_name: str = "Asia/Baku",
                        db: Session = Depends(session)):
     try: zone = ZoneInfo(timezone_name)
-    except ZoneInfoNotFoundError: raise HTTPException(422, "Unknown time zone.")
+    except (ValueError, OSError, ZoneInfoNotFoundError): raise HTTPException(422, "Unknown time zone.")
     # Apply the historical 5,000-prediction cap before any user filters. Keep
     # feature snapshots out of the result and format only the visible page.
     query = select(
@@ -1969,7 +1979,7 @@ class SettingsInput(BaseModel):
     @model_validator(mode="after")
     def valid(self):
         try: ZoneInfo(self.timezone)
-        except ZoneInfoNotFoundError: raise ValueError("Unknown time zone.")
+        except (ValueError, OSError, ZoneInfoNotFoundError): raise ValueError("Unknown time zone.")
         if self.min_probability > self.max_probability:
             raise ValueError("Minimum probability exceeds maximum probability.")
         return self

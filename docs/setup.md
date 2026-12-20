@@ -21,7 +21,7 @@ Set `DATABASE_URL` in `.env` to `postgresql+psycopg://USER:URL_ENCODED_PASSWORD@
 
 [Setup](../scripts/setup.ps1) creates `.venv` if needed, installs the development requirements, migrates PostgreSQL, initializes the catalog and runs `npm ci`. Run it on first install and after dependency or migration changes. On subsequent starts use only [start.ps1](../scripts/start.ps1). Restart after changing `.env` or backend code.
 
-Open [the application](http://127.0.0.1:5173) and [interactive API documentation](http://127.0.0.1:8000/docs). Vite forwards `/api` to port 8000. Stop both processes with `.\scripts\stop.ps1`. PostgreSQL runs independently.
+Open [the application](http://127.0.0.1:5173) and [interactive API documentation](http://127.0.0.1:8000/docs). Vite forwards `/api` to port 8000. Keep browser requests on the same origin as the page. The development API checks the loopback host and browser origin. Local command-line tools can omit `Origin`. Stop both processes with `.\scripts\stop.ps1`. PostgreSQL runs independently.
 
 ## Docker Compose
 

@@ -1,3 +1,4 @@
+import { csvCell } from './csv'
 import { dateInZone } from '../api'
 import type { Leg, Ticket } from '../shared'
 import type { TicketFilterState } from '../TicketFilters'
@@ -105,6 +106,6 @@ export function demoTicketFile(id: number, format: 'csv' | 'json') {
   }
   const rows = [['Data source', 'Kickoff UTC', 'Home', 'Away', 'Selection', 'Sample probability', 'Sample price'],
     ...ticket.legs.map(leg => [demoSource, leg.kickoff_utc, leg.home_team, leg.away_team, leg.market, leg.p_full_win, leg.price])]
-  return new Blob([rows.map(row => row.map(value => '"' + String(value ?? '').replaceAll('"', '""') + '"').join(',')).join('\r\n')],
+  return new Blob([rows.map(row => row.map(csvCell).join(',')).join('\r\n')],
     { type: 'text/csv;charset=utf-8' })
 }

@@ -5,10 +5,8 @@
 !frontend/vite.config.ts
 !frontend/index.html
 !frontend/src/
-!frontend/public/
-frontend/public/crests/
-frontend/public/competitions/
-frontend/public/cups/
+!frontend/public/mark.svg
+!frontend/public/licenses/
 frontend/src/crests-dark/
 !backend/requirements-web.txt
 !backend/requirements-prod.txt
@@ -20,3 +18,12 @@ frontend/src/crests-dark/
 **/*.dump
 **/*.log
 **/*.pyc
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.backup
+**/*.sqlite*
+**/*.db
+**/*.sql
+**/*.csv
+**/*.jsonl

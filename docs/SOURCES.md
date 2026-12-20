@@ -19,7 +19,7 @@ The application lists configured capabilities and locally observed checks. Histo
 | [football-data.org](https://www.football-data.org/documentation/quickstart) | Optional keyed adapter | Plan and competition restrictions apply |
 | [API-Football](https://www.api-football.com/documentation-v3) | Optional keyed adapter | Access and request limits depend on the account |
 
-Do not enable a provider or scheduled synchronization until the intended access is permitted. API keys enable their adapters only for competitions configured to use them. For ESPN-mapped codes the [refresh planner](../backend/app/main.py) selects ESPN from season 2026 onward. Earlier seasons use the stored competition provider. Some schedules use batched 365Scores requests. `EXPRESSER_RESULTS_ONLY=1` suppresses current market inputs and display. It does not filter network providers or erase stored snapshots.
+Do not enable a provider or scheduled synchronization until the intended access is permitted. API keys enable their adapters only for competitions configured to use them. For ESPN-mapped codes the [refresh planner](../backend/app/main.py) selects ESPN from season 2026 onward. Earlier seasons use the stored competition provider. Some schedules use batched 365Scores requests. The application limits each decoded provider response to 32 MiB and rejects redirects. For an oversized response, check the failed step and narrow the requested scope when the provider supports it. `EXPRESSER_RESULTS_ONLY=1` suppresses current market inputs and display. It does not filter network providers or erase stored snapshots.
 
 ## First historical import
 

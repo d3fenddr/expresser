@@ -33,7 +33,7 @@ def server(monkeypatch, tmp_path, encoded):
         return {"status": "ok"}
 
     @api.post("/api/refresh")
-    def refresh():
+    def refresh(payload: dict | None = None):
         return {"started": True}
 
     return production.create_app(api, tmp_path)
@@ -163,3 +163,19 @@ async def test_scheduled_refresh_uses_only_due_ids(monkeypatch):
     })
     assert await production.refresh_due() == 1
     assert called == [18, 22]
+
+
+def test_authenticated_api_limits_and_headers(server):
+    from app.http_policy import MAX_REQUEST_BYTES
+
+    with TestClient(server, base_url=ORIGIN) as client:
+        assert login(client, "x" * 513).status_code == 413
+        assert login(client).status_code == 303
+        headers = {"Origin": ORIGIN}
+        response = client.post("/api/refresh", json={"body": "x" * MAX_REQUEST_BYTES}, headers=headers)
+        assert response.status_code == 413
+        assert response.headers["cross-origin-resource-policy"] == "same-origin"
+        assert "no-store" in response.headers["cache-control"]
+        invalid = client.post("/api/refresh", json=["private text"], headers=headers)
+        assert invalid.status_code == 422 and "private text" not in invalid.text
+        assert client.post("/api/refresh", json={}, headers=headers).status_code == 200

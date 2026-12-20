@@ -21,3 +21,24 @@ if ($databaseUri.Host -eq 'localhost' -and $databaseUri.Port -gt 0) {
         $env:DATABASE_URL = $env:DATABASE_URL.Replace('@localhost:', '@127.0.0.1:')
     }
 }
+
+# Installers and Vite should not inherit private backend configuration.
+function Invoke-WithoutExpresserSecrets {
+    param([Parameter(Mandatory)][scriptblock]$Command)
+    $saved = @{}
+    try {
+        foreach ($name in @('DATABASE_URL', 'POSTGRES_PASSWORD', 'PGPASSWORD', 'EXPRESSER_PASSWORD_HASH',
+                             'API_FOOTBALL_KEY', 'FOOTBALL_DATA_ORG_KEY', 'ODDS_API_KEY', 'EXPRESSER_TEST_PASSWORD')) {
+            $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+            if ($null -ne $value) {
+                $saved[$name] = $value
+                [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+            }
+        }
+        & $Command
+    } finally {
+        foreach ($name in $saved.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process')
+        }
+    }
+}

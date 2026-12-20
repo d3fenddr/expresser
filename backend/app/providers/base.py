@@ -1,10 +1,14 @@
 """Small, source-specific contracts for public football feeds."""
 
 import asyncio
+import json
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
 import httpx
+
+
+MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 
 
 class ProviderError(Exception):
@@ -35,32 +39,38 @@ class PublicProvider:
         for attempt in range(3):
             try:
                 self.request_count += 1
-                response = await self.client.get(url, headers=self.request_headers(), follow_redirects=False)
-                if response.status_code == 429 or response.status_code >= 500:
-                    if attempt < 2:
-                        delay = min(8, 2 ** attempt)
-                        if response.status_code == 429:
-                            retry_after = response.headers.get("Retry-After")
-                            if retry_after:
-                                try:
-                                    delay = max(delay, float(retry_after))
-                                except ValueError:
-                                    try:
-                                        delay = max(delay, (parsedate_to_datetime(retry_after)
-                                                           - datetime.now(timezone.utc)).total_seconds())
-                                    except (TypeError, ValueError, OverflowError):
-                                        pass
-                                if delay > 60:
-                                    raise ProviderError(f"{self.name}: retry-after exceeds bounded refresh wait")
-                        await asyncio.sleep(delay)
-                        continue
-                response.raise_for_status()
-                return response.json()
+                async with self.client.stream(
+                    "GET", url, headers=self.request_headers(), follow_redirects=False,
+                ) as response:
+                    retry = response.status_code == 429 or response.status_code >= 500
+                    if not retry or attempt == 2:
+                        response.raise_for_status()
+                        payload = bytearray()
+                        async for chunk in response.aiter_bytes():
+                            if len(payload) + len(chunk) > MAX_RESPONSE_BYTES:
+                                raise ProviderError(f"{self.name}: response too large")
+                            payload.extend(chunk)
+                        return json.loads(payload)
+                    delay = 2 ** attempt
+                    retry_after = response.headers.get("Retry-After")
+                    if response.status_code == 429 and retry_after:
+                        try:
+                            delay = max(delay, float(retry_after))
+                        except ValueError:
+                            try:
+                                delay = max(delay, (parsedate_to_datetime(retry_after)
+                                                   - datetime.now(timezone.utc)).total_seconds())
+                            except (TypeError, ValueError, OverflowError):
+                                pass
+                        if delay > 60:
+                            raise ProviderError(f"{self.name}: retry-after exceeds bounded refresh wait")
+                # Release the connection before backing off. Error bodies are unused.
+                await asyncio.sleep(delay)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt == 2:
                     raise ProviderError(f"{self.name}: network error") from exc
                 await asyncio.sleep(2 ** attempt)
-            except (httpx.HTTPStatusError, ValueError) as exc:
+            except (httpx.HTTPStatusError, httpx.DecodingError, ValueError, RecursionError) as exc:
                 raise ProviderError(f"{self.name}: invalid upstream response") from exc
         raise ProviderError(f"{self.name}: retry limit reached")
 
